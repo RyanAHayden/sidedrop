@@ -2067,6 +2067,7 @@ xboss.post("/tv-install", data={"csrf": xcsrf, "app": "Sofa", "tv": "PAIR-ID-1"}
 assert "no pairing record for r/office/tv" in i_wait("failed")["error"]
 (X.DATA / "pymobiledevice3" / "gone.plist").rename(X.DATA / "pymobiledevice3" / "remote_PAIR-ID-1.plist")
 assert "didn't find r/office/tv on the network" in I.failure(["STEP finding", "NOTFOUND"], "r/office/tv")
+assert "Pair it again" in I.failure(["pymobiledevice3.exceptions.ConnectionTerminatedError: Connection was terminated abruptly."], "t")
 assert "refused the app's signature" in I.failure(["AppInstallError: ApplicationVerificationFailed"], "r/office/tv")
 assert I.failure(["Traceback (most recent call last):", "File x", "RuntimeError: boom"], "t") == "The install didn't finish. (RuntimeError: boom)"
 I.child_cmd = lambda ident, ipa: [sys.executable, "-c", "import time; print('STEP finding', flush=True); time.sleep(60)"]

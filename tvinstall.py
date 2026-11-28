@@ -119,6 +119,9 @@ def failure(lines, name):
                       "Manage › Apple TVs, then wait for the app to be signed again."),
                      ("DeviceOSVersionTooLow", "The app needs a newer tvOS than this Apple TV has."),
                      ("PairingError", "The Apple TV refused this server's pairing. Pair it again in Manage › Apple TVs › Pair Apple TV."),
+                     # pair-verify refused: pymobiledevice3 names the host by its hostname, so a container renamed since pairing
+                     # (or a record from another machine) is turned away like this (seen on the NAS, 2026-11-28)
+                     ("ConnectionTerminatedError", "The Apple TV refused this server's pairing. Pair it again in Manage › Apple TVs › Pair Apple TV."),
                      ("ConnectionRefused", f"The server couldn't reach {name}. Check that it is on and try again."),
                      ("TimeoutError", f"The server couldn't reach {name}. Check that it is on and try again."),
                      ("unreachable", f"The server couldn't reach {name}. Check that it is on and try again.")):
