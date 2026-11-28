@@ -2043,7 +2043,7 @@ print("STEP finding", flush=True)
 if not (Path(os.environ["XDG_DATA_HOME"]) / "pymobiledevice3" / ("remote_" + sys.argv[1] + ".plist")).exists():
     print("NORECORD", flush=True); sys.exit(2)
 if open(sys.argv[2], "rb").read(2) != b"PK": print("NOTFOUND", flush=True); sys.exit(2)
-print("found at 192.168.0.20:49152", flush=True); print("STEP connecting", flush=True); print("STEP installing", flush=True)
+print("found at 192.168.0.20:49152", flush=True); print("STEP connecting", flush=True); print("STEP sending", flush=True)
 for p in (5, 40, 90): print("PROGRESS", p, flush=True); time.sleep(float(os.environ.get("I_SLOW", "0")))
 print("INSTALLED", flush=True)"""
 i_cmds = []
@@ -2072,7 +2072,7 @@ assert "refused the app's signature" in I.failure(["AppInstallError: Application
 assert I.failure(["Traceback (most recent call last):", "File x", "RuntimeError: boom"], "t") == "The install didn't finish. (RuntimeError: boom)"
 I.child_cmd = lambda ident, ipa: [sys.executable, "-c", "import time; print('STEP finding', flush=True); time.sleep(60)"]
 i_slow = I.start(X.DATA, T.paired(X.DATA)[0], "Sofa", X.SIGNED / "Sofa.ipa"); i_wait("finding"); i_slow.at -= I.INSTALL_TIMEOUT + 1
-assert "didn't answer for 10 minutes" in i_wait("failed")["error"] and i_slow.proc.wait(10) is not None  # a silent child is stopped
+assert "didn't answer for 30 minutes" in i_wait("failed")["error"] and i_slow.proc.wait(10) is not None  # a silent child is stopped
 assert "COPY app.py tvpair.py tvinstall.py" in Path("Dockerfile").read_text()
 assert "${PORT}" in Path("Dockerfile").read_text() and "pymobiledevice3==" in Path("requirements.txt").read_text()
 print("ok")

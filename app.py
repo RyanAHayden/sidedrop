@@ -1484,8 +1484,8 @@ fieldset{border:0;margin:0;padding:0;min-width:0} fieldset:disabled{opacity:.55;
 {% endfor %}</div>
 {% if tv_paired %}<p class=ftr>INSTALL sends the app from the server to an Apple TV paired with it. For an Apple TV the server can't reach, like a friend's
 in another house, use DOWNLOAD IPA and install it from a computer paired with that Apple TV.</p>
-<script>(function(){let box=document.getElementById("tvi"),timer=0,steps=["finding","connecting","installing"];
-function text(s){return s.state=="finding"?"Finding "+s.tv+"…":s.state=="connecting"?"Connecting to "+s.tv+"…":
+<script>(function(){let box=document.getElementById("tvi"),timer=0,steps=["finding","connecting","sending","installing"];
+function text(s){return s.state=="finding"?"Finding "+s.tv+"…":s.state=="connecting"?"Connecting to "+s.tv+"…":s.state=="sending"?"Sending the app to "+s.tv+"…":
  s.state=="installing"?"Installing…"+(s.percent!=null?" "+s.percent+"%":""):s.state=="installed"?"Installed.":s.error||"The install didn't finish."}
 function show(d){clearTimeout(timer);let busy=false;
  box.querySelectorAll("[data-tv]").forEach(r=>{let s=d.installs[r.dataset.tv],st=r.querySelector("small"),mine=s&&s.app==r.dataset.app,run=s&&steps.includes(s.state);

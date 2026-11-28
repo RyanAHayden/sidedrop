@@ -16,7 +16,7 @@ from pathlib import Path
 import tvpair
 
 SERVICE = "_remotepairing._tcp.local"
-INSTALL_TIMEOUT = 600  # seconds the child may go without a word (finding, connecting, or no progress) before it is stopped
+INSTALL_TIMEOUT = 1800  # seconds the child may go without a word before it is stopped (a big app's upload prints nothing)
 
 
 def answers(recs):
@@ -54,7 +54,7 @@ def child_cmd(identifier, ipa):
     return [sys.executable, str(Path(__file__).resolve()), "install", identifier, str(ipa)]
 
 
-STEPS = ("finding", "connecting", "installing")
+STEPS = ("finding", "connecting", "sending", "installing")
 
 
 class Install:
@@ -74,7 +74,7 @@ class Install:
     def watch(self):
         while self.proc.poll() is None:
             if time.time() - self.at > INSTALL_TIMEOUT:
-                self.cancel(f"{self.tv['name']} didn't answer for 10 minutes, so the install stopped. Try again.")
+                self.cancel(f"{self.tv['name']} didn't answer for 30 minutes, so the install stopped. Try again.")
                 return  # poll() can stay None a moment after the kill while read() holds the wait
             time.sleep(0.5)
 
@@ -86,7 +86,7 @@ class Install:
                 self.state = line[5:]
             elif line.startswith("PROGRESS "):
                 try:
-                    self.percent = max(0, min(100, int(float(line[9:]))))
+                    self.percent, self.state = max(0, min(100, int(float(line[9:])))), "installing"
                 except ValueError:
                     pass
             elif line:
@@ -185,7 +185,7 @@ def install_child(identifier, ipa):
 
     async def run():
         async with UserspaceRsdTunnel(provider_factory=provider) as rsd:
-            print("STEP installing", flush=True)
+            print("STEP sending", flush=True)  # the upload prints nothing; installation_proxy's PROGRESS lines follow it
             await InstallationProxyService(lockdown=rsd).install_from_local(
                 Path(ipa), handler=lambda p, *a: print(f"PROGRESS {p}", flush=True))
 
