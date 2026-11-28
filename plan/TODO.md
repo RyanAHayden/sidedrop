@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **B30** Fix /sync re-sign: POST /sync still calls resign_and_notify() (app.py ~3720), which C2 deleted, so after CI's /sync the downloads finish and the background thread dies with a NameError; new releases are never re-signed. Switch the call to resign_logged(). Check: a test in test_app.py that POSTs /sync and asserts resign_logged runs (not just the 202), and fails on the old code. | files: app.py, test_app.py
 - [ ] **D7** docs/apple-tv.md for distributors and friends: how Apple TV differs from iPhone, pairing, finding the UDID, installing from a Mac or without one (per the spike), limits; link it from the README, Limits and docs/configuration.md. More advanced than the iPhone walkthrough, no screenshots needed. | files: docs/apple-tv.md, README.md, docs/configuration.md | after: F42
 - [ ] **F42** Apps tab, Apple TV section: tvOS apps show Download IPA plus the install command to copy (the route the spike found: xcrun devicectl device install app --device <UDID> App.ipa, and the Mac-free one if it works) instead of the itms-services GET button, which only iOS has. Friends with no Apple TV never see it. | files: app.py, test_app.py | after: F40, F41
 - [ ] **F41** Sign tvOS apps: sign_ipa picks the tvOS profile for an IPA whose Info.plist DTPlatformName is appletvos (iOS profile otherwise), and skips the iOS-only groupfix dylib for tvOS. | files: app.py, test_app.py | after: F39
