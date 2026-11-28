@@ -10,8 +10,8 @@ are done from a computer.
 - tvOS can't install a profile. It has no Safari and no `itms-services`, so there is no Register button and no install
   from a link on the Apple TV.
 - The Apple TV's UDID is typed in by hand.
-- Apps are installed from a computer that is paired with the Apple TV and on the same network. That is true for every
-  install and every update.
+- Apps are installed from a computer that is paired with the Apple TV and on the same network, or by the server when it
+  is paired with the Apple TV and on the same network. Each install and update is still started by hand.
 - iFizBox is not offered for an Apple TV.
 
 ## For the distributor
@@ -92,24 +92,49 @@ The **Apps** tab has an **Apple TV** section. It appears only when there is a tv
 - a friend who registered an Apple TV, for the ones they registered. This is remembered in the browser session that
   registered it, and under their registered iPhone.
 
-Each app has a **DOWNLOAD IPA** button and two commands, each with a **COPY** button. The download link is signed. It
-works without signing in, so `curl` or `wget` can use it, and it lasts 7 days.
+Each app has a **DOWNLOAD IPA** button. The download link is signed. It works without signing in, so `curl` or `wget` can
+use it, and it lasts 7 days. Friends and guests see DOWNLOAD IPA only, no INSTALL.
+
+### Install from the server
+
+INSTALL is for the admin only. The server sends the signed app to the Apple TV itself, so no computer is needed. The
+server must be on the same network as the Apple TV. compose.yaml runs it with host networking so it can find Apple TVs.
+
+Pair the Apple TV with the server first. This is separate from pairing a computer (see [Pair the Apple TV](#pair-the-apple-tv)),
+and needs no pymobiledevice3 and no computer:
+
+1. On the Apple TV, open **Settings → Remotes and Devices → Remote App and Devices** and stay there.
+2. On SideDrop, open **Manage → Apple TVs → Pair Apple TV**, tap **Find Apple TVs**, pick the Apple TV, type the PIN it
+   shows, and tap **Pair**.
+
+The Apple TV must also be registered and on (see [Register it](#register-it)). Finding its UDID still needs a computer
+or a Mac (see [Find the UDID](#find-the-udid)).
+
+Then, on the Apps tab, each Apple TV app has one **INSTALL** row per paired Apple TV. Tap it. The row shows Finding…,
+Connecting…, Sending the app… (no percent), Installing… N%, then Installed. or the error. The row is hidden while the app
+shows Signing…. One install runs per Apple TV at a time. An install that is silent for 30 minutes is stopped, since a
+big app's upload prints nothing.
+
+If INSTALL says the Apple TV refused this server's pairing, pair it again. This can happen when the server's hostname
+changes.
 
 ### Get the IPA onto the computer
 
+For an Apple TV the server can't reach, such as a friend's in another house, get the IPA onto a computer paired with
+that Apple TV, and install it there by hand.
+
 - If the computer's browser shows the section (the admin signed in there, or see the last point), click
-  **DOWNLOAD IPA** and keep the file name `<name>.ipa`, which the commands on the page use.
+  **DOWNLOAD IPA** and keep the file name `<name>.ipa`, which the commands below use.
 - If you browse on an iPhone, touch and hold **DOWNLOAD IPA**, choose **Copy Link**, and open the link on the computer.
-  Or run `curl -o <name>.ipa '<link>'`. Keep the name the page's commands use.
+  Or run `curl -o <name>.ipa '<link>'`. Keep the name the commands below use.
 - A friend who signs in with the password (not a One iPhone invite guest) can instead sign in on the computer and
   register the same UDID again on **Settings → Apple TV** there. The section then shows in that browser.
 
 ### Without a Mac
 
-The Apps tab labels this command "Linux, Windows or Mac (pymobiledevice3)": it needs no Mac, and only Linux has
-installed with it so far.
+pymobiledevice3 needs no Mac. Only Linux has installed with it so far.
 
-In the folder with the IPA, run this, with `App.ipa` standing for the file's name (`<name>.ipa` on the page):
+In the folder with the IPA, type this, with `App.ipa` standing for the file's name (`<name>.ipa`):
 
 ```bash
 pymobiledevice3 apps install --remotepairing App.ipa
@@ -128,23 +153,23 @@ pymobiledevice3 apps query --remotepairing <bundle id>
 
 ### With a Mac
 
-After pairing in Xcode, run this in the folder with the IPA:
+After pairing in Xcode, type this in the folder with the IPA, and put the Apple TV's UDID or its name in place of
+`<UDID or name>`:
 
 ```bash
 xcrun devicectl device install app --device <UDID or name> App.ipa
 ```
 
-This hasn't been tried. The page fills in the UDID when you have exactly one Apple TV. With more than one, it shows
-`<UDID>`, and you put in the UDID or the Apple TV's name. If `xcrun` says it is unable to find `devicectl`, set
+This hasn't been tried. If `xcrun` says it is unable to find `devicectl`, set
 `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` first.
 
 ## Limits
 
 - 100 Apple TVs per developer account per membership year, counted apart from iPhones. A turned-off Apple TV keeps its
   slot until the membership renews.
-- Apps stop opening when the certificate expires, as on iPhone. Then they must be signed again and installed again from
-  a computer.
-- New app versions are not pushed to the Apple TV. Download and install them again.
+- Apps stop opening when the certificate expires, as on iPhone. Then they must be signed again and installed again, with
+  INSTALL or from a computer.
+- New app versions are not pushed to the Apple TV. Install them again with INSTALL or from a computer.
 - App files in `data/appfiles/` are not listed in the Apple TV section.
 - One App ID is used for every app. The iOS group fix is not applied to tvOS apps.
 - Friends can't turn on an Apple TV that was turned off.
@@ -156,8 +181,16 @@ This hasn't been tried. The page fills in the UDID when you have exactly one App
 Tried: an Apple TV 4K (2nd generation) on tvOS 26.5, with a small test app signed with zsign, from Linux. Pairing, the
 UDID, installing and launching all worked. The test app was removed afterwards.
 
+Tried on 2026-11-28: the install step behind INSTALL, run from a TrueNAS server on the same network, with a small test app
+and a copy of a computer's pairing record, adjusted with the host identifier. The app installed, and was removed
+afterwards.
+
 Not tried:
 
+- the INSTALL button on the live page, end to end;
+- Pair Apple TV on a real Apple TV (the page's Find was checked on the NAS, with no TV on the pairing screen), or an
+  install after pairing from the server;
+- a large app;
 - pymobiledevice3 on Windows;
 - installing from a Mac, with pymobiledevice3 or `xcrun devicectl` (before pairing, a Mac was checked with both and
   neither listed the Apple TV; it was not tried again after pairing);
@@ -170,6 +203,11 @@ Not tried:
 ## When it doesn't work
 
 - The Apple TV only offers pairing while **Settings → Remotes and Devices → Remote App and Devices** is open on it.
+- No INSTALL row: you are not the admin (friends see DOWNLOAD IPA only), no Apple TV is paired with the server yet, or the
+  app still shows Signing….
+- INSTALL says it didn't find the Apple TV: check that it is on, awake and on the same network as the server.
+- INSTALL says the Apple TV refused this server's pairing: pair it again in **Manage → Apple TVs → Pair Apple TV**.
+  This can happen when the server's hostname changes.
 - SideDrop says the UDID isn't one: check its form (see [Find the UDID](#find-the-udid)).
 - The Apple TV section is missing when there is no tvOS app, when no Apple TV is on (it is still waiting for Apple, or
   was turned off), or when this browser isn't the one that registered the Apple TV.
