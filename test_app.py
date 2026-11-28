@@ -1944,4 +1944,65 @@ def y_asc(m, path, **kw):
 X.asc = y_asc
 assert [d["id"] for d in X.fetch_devices()] == [d["id"] for d in y_dev] and len(y_calls) == 2
 assert len(X.cached_devices()[0]) == 250 and len(X.tv_rows(X.cached_devices()[0])) == 125
+# F44a: Pair Apple TV. pymobiledevice3 is stubbed: Find is replaced, and the pairing child is a fake that asks for the PIN as
+# tvpair's real child does (PIN?), takes 4711, writes a record where pymobiledevice3 would ($XDG_DATA_HOME) and prints PAIRED.
+import sys
+T = X.tvpair
+def p_name(n): return b"".join(bytes([len(p)]) + p.encode() for p in n.split(".")) + b"\0"
+def p_rr(name, rtype, rdata): return p_name(name) + struct.pack(">HHIH", rtype, 1, 10, len(rdata)) + rdata
+P_INST, P_HOST = "Office TV._remotepairing-manual-pairing._tcp.local", "Office-TV.local"
+p_txt = b"".join(bytes([len(s)]) + s for s in (b"name=r/office/tv", b"identifier=PAIR-ID-1", b"ver=24"))
+p_ans = struct.pack(">HHHHHH", 7, 0x8400, 0, 1, 0, 4) + p_rr(T.SERVICE, T.PTR, p_name(P_INST)) + \
+    p_rr(P_INST, T.SRV, struct.pack(">HHH", 0, 0, 49153) + p_name(P_HOST)) + p_rr(P_INST, T.TXT, p_txt) + \
+    p_rr(P_HOST, T.AAAA, bytes.fromhex("fe80000000000000" + "10ffe2d7d0e58fe4")) + p_rr(P_HOST, T.A, bytes([192, 168, 0, 20]))
+p_recs = T.dns_records(p_ans)
+assert T.pairable(p_recs) == [{"name": "r/office/tv", "identifier": "PAIR-ID-1", "address": "192.168.0.20", "port": 49153}]
+assert T.pairable(p_recs[:1]) == [] and T.missing_questions(p_recs[:1]) == [(P_INST, T.SRV), (P_INST, T.TXT)]
+assert T.missing_questions(p_recs[:3]) == [(P_HOST, T.A)] and T.dns_records(p_ans[:40]) == [] and T.dns_records(b"\0" * 12) == []
+q = T.dns_query([(T.SERVICE, T.PTR)]); assert q[2:12] == bytes([0, 0, 0, 1, 0, 0, 0, 0, 0, 0]) and q.endswith(p_name(T.SERVICE) + b"\0\x0c\0\x01")
+P_FAKE = """import os, sys
+from pathlib import Path
+print("PIN?", flush=True)
+if sys.stdin.readline().strip() != "4711":
+    print("AssertionError: verify_server_proof", flush=True); sys.exit(1)
+d = Path(os.environ["XDG_DATA_HOME"]) / "pymobiledevice3"; d.mkdir(exist_ok=True)
+(d / ("remote_" + sys.argv[1] + ".plist")).write_text(sys.argv[2] + ":" + sys.argv[3]); print("PAIRED", flush=True)"""
+T.child_cmd = lambda i, a, p: [sys.executable, "-c", P_FAKE, i, a, str(p)]
+T.find_pairable = lambda timeout=3.0: [{"name": "r/office/tv", "identifier": "PAIR-ID-1", "address": "192.168.0.20", "port": 49153}]
+for u in ("/admin/apple-tvs/pair/find.json", "/admin/apple-tvs/pair/state.json"):
+    assert xf.get(u).status_code == 403
+assert xf.post("/admin/apple-tvs/pair/start", data={"csrf": fcsrf, "identifier": "PAIR-ID-1"}).status_code == 403
+assert xf.get("/admin/apple-tvs/pair").status_code == 302
+h = xboss.get("/admin/apple-tvs").data.decode(); assert "Pair Apple TV</div><span class=val>0 paired<" in h
+h = xboss.get("/admin/apple-tvs/pair").data.decode(); assert "Remote App and Devices" in h and "No Apple TVs paired yet." in h
+assert xboss.get("/admin/apple-tvs/pair/state.json").get_json()["state"] == "none"
+r = xboss.post("/admin/apple-tvs/pair/start", data={"csrf": xcsrf, "identifier": "PAIR-ID-1"}).get_json()
+assert r["state"] == "failed" and "last Find" in r["error"]  # only what Find found can be paired
+assert xboss.post("/admin/apple-tvs/pair/start", data={"csrf": "nope", "identifier": "PAIR-ID-1"}).status_code == 403
+assert xboss.get("/admin/apple-tvs/pair/find.json").get_json() == {"tvs": [{"name": "r/office/tv", "identifier": "PAIR-ID-1", "address": "192.168.0.20"}], "error": None}
+def p_wait(want):
+    end = time.time() + 20
+    while (s := xboss.get("/admin/apple-tvs/pair/state.json").get_json())["state"] != want and time.time() < end:
+        time.sleep(0.05)
+    assert s["state"] == want, s
+    return s
+assert xboss.post("/admin/apple-tvs/pair/start", data={"csrf": xcsrf, "identifier": "PAIR-ID-1"}).get_json()["name"] == "r/office/tv"
+p_wait("pin")
+assert xboss.post("/admin/apple-tvs/pair/pin", data={"csrf": xcsrf, "pin": "12a"}).get_json()["state"] == "pin"  # not a PIN: asked again
+xboss.post("/admin/apple-tvs/pair/pin", data={"csrf": xcsrf, "pin": "9999"})
+assert "didn't take that PIN" in p_wait("failed")["error"] and not (X.DATA / "tv-paired.json").exists()
+xboss.post("/admin/apple-tvs/pair/start", data={"csrf": xcsrf, "identifier": "PAIR-ID-1"}); p_wait("pin")
+assert xboss.post("/admin/apple-tvs/pair/pin", data={"csrf": xcsrf, "pin": " 4711 "}).get_json()["state"] in ("pairing", "paired")
+assert p_wait("paired")["name"] == "r/office/tv"
+assert (X.DATA / "pymobiledevice3" / "remote_PAIR-ID-1.plist").read_text() == "192.168.0.20:49153"  # the record is in the data folder
+assert [t["name"] for t in T.paired(X.DATA)] == ["r/office/tv"]
+h = xboss.get("/admin/apple-tvs/pair").data.decode(); assert "r/office/tv" in h and "192.168.0.20" in h and "No Apple TVs paired" not in h
+assert "Pair Apple TV</div><span class=val>1 paired<" in xboss.get("/admin/apple-tvs").data.decode()
+T.child_cmd = lambda i, a, p: [sys.executable, "-c", "import time; print('PIN?', flush=True); time.sleep(60)"]
+p_slow = T.start(X.DATA, T.find_pairable()[0]); p_wait("pin"); p_slow.at -= T.PAIR_TIMEOUT + 1  # no PIN in time: given up
+assert "No PIN came" in p_wait("failed")["error"] and p_slow.proc.wait(10) is not None
+T.find_pairable = lambda timeout=3.0: (_ for _ in ()).throw(OSError("Network is unreachable"))
+assert "couldn't look for Apple TVs" in xboss.get("/admin/apple-tvs/pair/find.json").get_json()["error"]
+assert "COPY app.py tvpair.py" in Path("Dockerfile").read_text() and "network_mode: host" in Path("compose.yaml").read_text()
+assert "${PORT}" in Path("Dockerfile").read_text() and "pymobiledevice3==" in Path("requirements.txt").read_text()
 print("ok")

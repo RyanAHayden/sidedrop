@@ -4,6 +4,9 @@ services:
       context: .
       args: {COMMIT: "${SIDEDROP_COMMIT:-}"}  # docker compose doesn't run commands: SIDEDROP_COMMIT=$(git rev-parse --short HEAD) docker compose up --build
     restart: unless-stopped
-    ports: ["8080:8080"]
+    # F44a: host networking so Pair Apple TV finds Apple TVs over Bonjour (multicast never leaves Docker's bridge network).
+    # It listens on the host's port PORT (8080 if unset) directly: host networking takes no port mapping.
+    network_mode: host
+    environment: {PORT: "${PORT:-8080}"}
     env_file: .env
     volumes: ["${DATA_DIR:-./data}:/data"]

@@ -3127,6 +3127,8 @@ window.tvSw=function(i){let b=i.closest("[data-devs]"),on=i.checked;
  fetch("/admin/device",{method:"POST",body:f,credentials:"same-origin"}).then(r=>r.json()).then(d=>{if(d.html==null)throw d.error;b.innerHTML=d.html})
   .catch(e=>{i.checked=!on;row.classList.toggle("off",on);alert("Apple didn't answer. Try again in a few minutes."+(e?"\\n\\n"+e:""))}).finally(()=>b.classList.remove("busy"))};
 fetch("/admin/devices.json?kind=tv",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.html!=null)box.innerHTML=d.html}).catch(()=>{})})()</script>
+<div class="g gap"><a class="row mrow" href=/admin/apple-tvs/pair data-push>{{ icon('appleTV') }}<div>Pair Apple TV</div><span class=val>{{ n_paired }} paired</span></a></div>
+<p class=ftr>Pair an Apple TV with this server, so the server can install apps on it.</p>
 <h3 class=hdr>Add Apple TV</h3>""" + TV_FORM + UDID_HOW
 TV_DETAIL = """<div class=g><div class="row kvr"><div>Model</div><span class=val>{{ d.model or 'Unknown' }}</span></div>
 <div class="row kvr"><div>Added</div><span class=val>{{ d.added.strftime('%b %-d, %Y') if d.added else 'Unknown' }}</span></div>
@@ -3173,7 +3175,7 @@ def admin_apple_tvs():
             return redirect(f"/admin/apple-tvs?done=tv-{done}")
     else:
         retry_tv_waiting()
-    return admin_page(APPLE_TVS, "Apple TVs", list=tv_list_html(cached_devices()[0], loading=True), action="/admin/apple-tvs",
+    return admin_page(APPLE_TVS, "Apple TVs", list=tv_list_html(cached_devices()[0], loading=True), action="/admin/apple-tvs", n_paired=len(tvpair.paired(DATA)),
                       tv_err=err, tv_name=request.form.get("name", "") if err else "", tv_udid=request.form.get("udid", "") if err else "")
 
 
@@ -3202,6 +3204,104 @@ def admin_apple_tv(did):
         return admin_page('<p class="c m">This Apple TV isn\'t in the saved list. Go back to Apple TVs to load it from Apple.</p>', "Apple TV",
                           back=back, err=err)
     return admin_page(TV_DETAIL, d["name"] or "Apple TV", back=back, d=d, err=err)
+
+
+# --- F44a: Manage > Apple TVs > Pair Apple TV. The server finds Apple TVs on Remote App and Devices over Bonjour, and pairs with
+# the one the admin picks, with the PIN the TV shows (tvpair.py: needs host networking, see its docstring). The pairing record is
+# kept in the data folder, for installing apps from the server later.
+import tvpair
+
+tv_found = {}  # {identifier: Apple TV}: the last Find's answers; Pair takes only one of these
+
+PAIR_TV = """<div id=tvp data-csrf="{{ csrf }}"><div class=c><p class=m>On the Apple TV, open <b>Settings › Remotes and Devices ›
+Remote App and Devices</b> and stay on it. Then find it here, pick it and type the PIN it shows.</p></div>
+<div class="c mg"><button type=button data-find>Find Apple TVs</button></div>
+<div data-found></div>
+<form class="c mg" data-pin hidden><label>PIN<input name=pin inputmode=numeric pattern="[0-9]{4,8}" maxlength=8 autocomplete=one-time-code
+ aria-label=PIN required></label><button>Pair</button><small data-pinfor></small></form>
+<p class=c data-msg hidden></p></div>
+<h3 class=hdr>Paired</h3>{% if paired %}<div class=g>{% for t in paired %}<div class="row kvr"><div>{{ t.name }}</div>
+<span class=val>{{ t.address }}</span></div>{% endfor %}</div>
+<p class=ftr>Paired with this server. An Apple TV keeps the pairing until it is removed on Remote App and Devices.</p>
+{% else %}<p class=ftr>No Apple TVs paired yet.</p>{% endif %}
+<script>(function(){let box=document.getElementById("tvp"),found=box.querySelector("[data-found]"),pin=box.querySelector("[data-pin]"),
+ msg=box.querySelector("[data-msg]"),find=box.querySelector("[data-find]"),timer=0;
+function say(t,bad){msg.hidden=!t;msg.textContent=t||"";msg.className="c"+(bad?" err":"")}
+function post(url,data){let f=new FormData();f.append("csrf",box.dataset.csrf);for(let k in data)f.append(k,data[k]);
+ return fetch(url,{method:"POST",body:f,credentials:"same-origin"}).then(r=>r.json())}
+function show(s){clearTimeout(timer);pin.hidden=s.state!="pin";
+ if(s.state=="pin"){box.querySelector("[data-pinfor]").textContent="The PIN "+s.name+" shows.";say("");pin.querySelector("input").focus()}
+ else if(s.state=="starting")say("Asking "+s.name+" to pair…");
+ else if(s.state=="pairing")say("Pairing with "+s.name+"…");
+ else if(s.state=="paired"){say("Paired with "+s.name+".");setTimeout(()=>location.reload(),1200);return}
+ else if(s.state=="failed"){say(s.error||"Pairing didn't finish.",true);return}
+ else return;
+ if(s.state!="pin")timer=setTimeout(poll,1000)}
+function poll(){fetch("/admin/apple-tvs/pair/state.json",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(show)
+ .catch(()=>{timer=setTimeout(poll,2000)})}
+find.onclick=function(){find.disabled=true;find.textContent="Finding…";say("");found.innerHTML="";
+ fetch("/admin/apple-tvs/pair/find.json",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{
+  if(d.error)return say(d.error,true);
+  if(!d.tvs.length)return say("No Apple TV is offering to pair. Check that it is on Remote App and Devices, on the same network as the server.",true);
+  let g=document.createElement("div");g.className="g";
+  d.tvs.forEach(t=>{let r=document.createElement("a");r.className="row mrow";r.href="#";r.innerHTML="<div><b></b><small></small></div>";
+   r.querySelector("b").textContent=t.name;r.querySelector("small").textContent=t.address;
+   r.onclick=e=>{e.preventDefault();say("");post("/admin/apple-tvs/pair/start",{identifier:t.identifier}).then(show).catch(()=>say("The server didn't answer.",true))};
+   g.appendChild(r)});
+  found.appendChild(g)}).catch(()=>say("The server didn't answer. Try again.",true)).finally(()=>{find.disabled=false;find.textContent="Find Apple TVs"})};
+pin.onsubmit=function(e){e.preventDefault();let v=pin.querySelector("input");pin.hidden=true;
+ post("/admin/apple-tvs/pair/pin",{pin:v.value}).then(show).catch(()=>say("The server didn't answer.",true));v.value=""};
+poll()})()</script>"""
+
+
+@app.get("/admin/apple-tvs/pair")
+def admin_pair_tv():
+    """Manage > Apple TVs > Pair Apple TV: Find, pick an Apple TV, type its PIN; and the Apple TVs paired already."""
+    if r := admin_gate():
+        return r
+    return admin_page(PAIR_TV, "Pair Apple TV", back=("Apple TVs", "/admin/apple-tvs"), paired=tvpair.paired(DATA))
+
+
+@app.get("/admin/apple-tvs/pair/find.json")
+def admin_pair_tv_find():
+    """The Apple TVs on Remote App and Devices now (a few seconds of Bonjour)."""
+    if not is_admin():
+        abort(403)
+    try:
+        tvs = tvpair.find_pairable()
+    except OSError as e:
+        return {"tvs": [], "error": f"The server couldn't look for Apple TVs: {e}"}
+    tv_found.clear()
+    tv_found.update({t["identifier"]: t for t in tvs})
+    return {"tvs": [{k: t[k] for k in ("name", "identifier", "address")} for t in tvs], "error": None}
+
+
+@app.get("/admin/apple-tvs/pair/state.json")
+def admin_pair_tv_state():
+    if not is_admin():
+        abort(403)
+    return tvpair.state()
+
+
+@app.post("/admin/apple-tvs/pair/start")
+def admin_pair_tv_start():
+    """Starts pairing with an Apple TV the last Find found; the TV then shows a PIN."""
+    admin_check()
+    tv = tv_found.get(request.form.get("identifier", ""))
+    if not tv:
+        return {"state": "failed", "name": None, "error": "That Apple TV isn't in the last Find. Find it again."}
+    tvpair.start(DATA, tv)
+    return tvpair.state()
+
+
+@app.post("/admin/apple-tvs/pair/pin")
+def admin_pair_tv_pin():
+    admin_check()
+    pin = request.form.get("pin", "").strip()
+    if not re.fullmatch(r"[0-9]{4,8}", pin):
+        return {"state": "pin", "name": tvpair.state()["name"], "error": None} if tvpair.state()["state"] == "pin" else tvpair.state()
+    tvpair.send_pin(pin)
+    return tvpair.state()
 
 
 APPLE_TV = """{% if mine %}<div class=g><div class="row kvr"><div>Your Apple TV</div><span class=val>{{ mine }}</span></div></div>
