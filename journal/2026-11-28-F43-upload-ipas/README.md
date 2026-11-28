@@ -21,6 +21,9 @@ IPAs.
   - Routes: GET /admin/apps shows the page, POST /admin/apps uploads (json=1 for the background upload), and
     POST /admin/apps/delete removes the IPA and its signed copy.
   - An upload with the file name of an App Sources app, or a file that isn't an IPA, is refused. The same name replaces.
+  - The spec review found that a failed signing stayed "Signing…" forever. sign_uploads() (the upload's background
+    signing) now keeps the last SignFailed text, and the IPA's row on Your IPAs shows it (e.g. "Couldn't sign Bulb:
+    zsign exited with 2") until a later signing succeeds. Tested.
 - The Apps group on Manage has a row named **Your IPAs** (the name the README already used for them) with a count.
   It sits between App Sources and Files for Friends.
 - test_app.py, F43 block at the end of the f40 boot, after the F42 block:
@@ -46,3 +49,6 @@ None.
 - Not seen on a real iPhone or in Safari. The upload JS is F13's, unchanged apart from the URL.
 - Real zsign signing was not run; the tests stub it.
 - Files over the server's upload size limit were not tried.
+- The form post without JavaScript, with several files where one is refused, stops at the refused one: files before it
+  are saved and signed, files after it are skipped, and the page shows only the error. The page's own upload sends one
+  file per request, so this only affects browsers without JavaScript.

@@ -4033,11 +4033,26 @@ def own_ipa_state(p):
         return "Signed once an Apple TV is registered"
     if not PROFILE.exists():
         return "Signed once an iPhone registers"
+    if own_sign_error["text"].startswith(f"Couldn't sign {p.stem}:"):  # SignFailed's words, from the last signing after an upload
+        return own_sign_error["text"]
     return "Signing…"
 
 
+own_sign_error = {"text": ""}
+
+
+def sign_uploads():
+    try:
+        with lock:
+            resign()  # signs only what changed
+        own_sign_error["text"] = ""
+    except Exception as e:
+        own_sign_error["text"] = str(e)
+        print("resign after an upload failed:", e, flush=True)
+
+
 def sign_uploads_now():
-    threading.Thread(target=resign_logged, daemon=True).start()  # resign signs only what changed; the Apps tab waits on lock
+    threading.Thread(target=sign_uploads, daemon=True).start()  # the Apps tab waits on lock
 
 
 IPA_ROW = """<div class=row data-file="{{ f.name }}"><div>{{ f.name }}<small>{{ 'Apple TV' if tvos(f) else 'iPhone' }} · {{ f.stat().st_size|filesizeformat }} · {{ state(f) }}</small></div>

@@ -1904,6 +1904,10 @@ assert (X.SIGNED / "Lamp.ipa").exists() and (X.SIGNED / "Sofa.ipa").exists()
 mp = xboss.get("/admin/apps").data.decode()
 assert mp.count("· Signed</small>") == 2 and "No IPAs uploaded yet." in mp and re.search(r"id=fnone hidden", mp)
 assert "<div>Your IPAs</div><span class=val>2</span>" in xboss.get("/admin").data.decode()
+z_resign, X.resign = X.resign, lambda force=False: (_ for _ in ()).throw(X.SignFailed("Couldn't sign Bulb: zsign exited with 2"))
+(X.APPS / "Bulb.ipa").write_bytes(z_ipa("Bulb", "iphoneos").getvalue()); X.sign_uploads()  # a failed signing says so, not Signing… for ever
+assert X.own_ipa_state(X.APPS / "Bulb.ipa") == "Couldn't sign Bulb: zsign exited with 2" and X.own_ipa_state(X.APPS / "Lamp.ipa") == "Signed"
+X.resign = z_resign; (X.APPS / "Bulb.ipa").unlink(); X.sign_uploads(); assert X.own_sign_error["text"] == ""
 h = xboss.get("/").data.decode(); tv_at = h.index("id=tvapps")
 assert -1 < h.index("Lamp") < tv_at < h.index("Sofa"), "Lamp in the iPhone apps, Sofa under Apple TV"
 assert "pymobiledevice3 apps install --remotepairing Sofa.ipa" in h and "Lamp.ipa" not in h[tv_at:]
