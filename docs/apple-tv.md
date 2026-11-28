@@ -115,8 +115,9 @@ Connecting…, Sending the app… (no percent), Installing… N%, then Installed
 shows Signing…. One install runs per Apple TV at a time. An install that is silent for 30 minutes is stopped, since a
 big app's upload prints nothing.
 
-If INSTALL says the Apple TV refused this server's pairing, pair it again. This can happen when the server's hostname
-changes.
+If INSTALL says the Apple TV refused this server's pairing, pair it again. A change of the server's hostname can cause
+this for a pairing made by an earlier SideDrop, which did not store `host_identifier` in the pairing record. Pairing
+again stores it.
 
 ### Get the IPA onto the computer
 
