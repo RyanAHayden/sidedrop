@@ -168,22 +168,46 @@ def cert_id():
     raise RuntimeError("cert.p12 not found in your developer account")
 
 
+# F39: Apple registers an Apple TV as platform IOS with deviceClass APPLE_TV, and refuses an IOS_APP_ADHOC profile holding one
+# (409 Invalid deviceClass for profile type). Apple TVs go in a TVOS_APP_ADHOC profile of their own, made beside the iOS one.
+TV_PROFILE = DATA / "tvos-adhoc.mobileprovision"
+TV_PROFILE_NAME = os.environ.get("TV_PROFILE_NAME", "sidedrop tvos adhoc")
+is_apple_tv = lambda d: (d.get("attributes") or {}).get("deviceClass") == "APPLE_TV"
+
+
+def make_profile(path, name, profile_type, bundle_id, cert, devices):
+    """Replaces the profile called name at Apple with one of this type for these devices, and writes it to path. No devices:
+    the old one is only deleted and path removed (Apple refuses a profile with none: 409 relationship required)."""
+    for p in asc("GET", "/profiles", params={"filter[name]": name})["data"]:
+        if (p.get("attributes") or {}).get("name", name) == name:  # the filter may match more than this name
+            asc("DELETE", f"/profiles/{p['id']}")
+    if not devices:
+        path.unlink(missing_ok=True)
+        return
+    rel = lambda t, ids: {"data": [{"type": t, "id": i} for i in ids]}
+    created = asc("POST", "/profiles", json={"data": {
+        "type": "profiles",
+        "attributes": {"name": name, "profileType": profile_type},
+        "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle_id}},
+                          "certificates": rel("certificates", [cert]),
+                          "devices": rel("devices", [d["id"] for d in devices])}}})
+    tmp = path.with_name(path.name + ".part")  # B17: swapped in whole, since a resign may be reading it
+    tmp.write_bytes(base64.b64decode(created["data"]["attributes"]["profileContent"]))
+    tmp.replace(path)
+
+
 def regen_profile():
     bundle = asc("GET", "/bundleIds", params={"filter[identifier]": BUNDLE_ID})["data"]
     bundle = next(b for b in bundle if b["attributes"]["identifier"] == BUNDLE_ID)  # filter is a prefix match
     devices = asc("GET", "/devices", params={"filter[platform]": "IOS", "filter[status]": "ENABLED", "limit": 200})["data"]
-    for p in asc("GET", "/profiles", params={"filter[name]": PROFILE_NAME})["data"]:
-        asc("DELETE", f"/profiles/{p['id']}")
-    rel = lambda t, ids: {"data": [{"type": t, "id": i} for i in ids]}
-    created = asc("POST", "/profiles", json={"data": {
-        "type": "profiles",
-        "attributes": {"name": PROFILE_NAME, "profileType": "IOS_APP_ADHOC"},
-        "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle["id"]}},
-                          "certificates": rel("certificates", [cert_id()]),
-                          "devices": rel("devices", [d["id"] for d in devices])}}})
-    tmp = PROFILE.with_name(PROFILE.name + ".part")  # B17: swapped in whole, since a resign may be reading it
-    tmp.write_bytes(base64.b64decode(created["data"]["attributes"]["profileContent"]))
-    tmp.replace(PROFILE)
+    cert = cert_id()
+    phones = [d for d in devices if not is_apple_tv(d)]
+    if phones:  # none: the old profile stays, at Apple and here (Apple refuses an empty one)
+        make_profile(PROFILE, PROFILE_NAME, "IOS_APP_ADHOC", bundle["id"], cert, phones)
+    try:  # F39: the iPhones' profile is made already; an Apple TV problem is logged, not a failed iPhone registration
+        make_profile(TV_PROFILE, TV_PROFILE_NAME, "TVOS_APP_ADHOC", bundle["id"], cert, [d for d in devices if is_apple_tv(d)])
+    except Exception as e:
+        print(f"tvOS profile: {e}", flush=True)
 
 
 REG_ERR = DATA / "register-error.json"  # B28: the last registration that failed {at, udid, error}, shown on Manage > iPhones
@@ -267,7 +291,7 @@ def profile_catch_up():
     try:
         devices = asc("GET", "/devices", params={"filter[platform]": "IOS", "filter[status]": "ENABLED", "limit": 200})["data"]
         with reg_lock:
-            missing = {(d.get("attributes") or {}).get("udid") for d in devices} - {None} - profile_udids()
+            missing = {(d.get("attributes") or {}).get("udid") for d in devices if not is_apple_tv(d)} - {None} - profile_udids()
             if not missing:
                 return
             print(f"profile lacks {len(missing)} enabled iPhone{'s' if len(missing) > 1 else ''}: making it again", flush=True)

@@ -1674,4 +1674,53 @@ p_enabled.append("P-2"); assert P.load_json(P.WAITING) == {}
 P.profile_catch_up(); assert p_regens == [] and p_signs == []  # asked Apple under an hour ago
 P.profile_checked[0] = 0; pb = P.app.test_client(); pb.post("/login", data={"password": "friends-pass-b31"})
 assert pb.post("/check").status_code == 200 and p_regens == [1] and p_signs == [1] and P.profile_udids() == {"P-1", "P-2"}
+# an enabled Apple TV is not an iPhone missing from the iOS profile: no regen for it every hour
+p_enabled.append("TV-1"); P.profile_checked[0] = 0
+P.asc = lambda m, path, **kw: {"data": [{"id": f"D{u}", "attributes": {"udid": u, "status": "ENABLED", "deviceClass": "APPLE_TV" if u.startswith("TV") else "IPHONE"}}
+                                        for u in p_enabled]} if (m, path) == ("GET", "/devices") else {}
+P.profile_catch_up(); assert p_regens == [1]
+# F39: regen_profile makes the iOS profile of iPhones only (Apple refuses one with an Apple TV) and a tvOS one of Apple TVs only
+b39 = tmp / "f39"; (b39 / "apps").mkdir(parents=True)
+T = boot(b39, PASSWORD="friends-pass-f39", ADMIN_PASSWORD="admin-pass-f39", SECRET_KEY="t" * 32, BUNDLE_ID="com.me.app")
+T.cert_id = lambda: "C1"
+t_dev, t_calls, t_live, t_asked = [], [], {}, [""]  # t_asked: the name the last profile lookup asked for; t_live: the profiles at Apple {id: (name, type, device ids)}
+def t_asc(m, path, **kw):
+    t_calls.append((m, path))
+    if path == "/bundleIds": return {"data": [{"id": "B1", "attributes": {"identifier": "com.me.app"}}]}
+    if path == "/devices": return {"data": [{"id": i, "attributes": {"status": "ENABLED", "deviceClass": c, "udid": i}} for i, c in t_dev]}
+    if m == "GET" and path == "/profiles":  # a loose filter: every profile sharing the asked name's first word
+        t_asked[0] = kw["params"]["filter[name]"]
+        return {"data": [{"id": k, "attributes": {"name": v[0]}} for k, v in t_live.items() if v[0].split()[0] == t_asked[0].split()[0]]}
+    if m == "DELETE":
+        assert t_live[path.split("/")[-1]][0] == t_asked[0], "a profile deleted while making another"
+        t_live.pop(path.split("/")[-1]); return {}
+    if m == "POST" and path == "/profiles":
+        d = kw["json"]["data"]; ids = [x["id"] for x in d["relationships"]["devices"]["data"]]
+        classes = {c for i, c in t_dev if i in ids}
+        if not ids: raise RuntimeError("409 ENTITY_ERROR.RELATIONSHIP.REQUIRED")
+        if classes - ({"APPLE_TV"} if d["attributes"]["profileType"] == "TVOS_APP_ADHOC" else {"IPHONE", "IPAD", "IPOD"}):
+            raise RuntimeError("409 Invalid deviceClass for profile type.")
+        pid = f"P{len(t_calls)}"; t_live[pid] = (d["attributes"]["name"], d["attributes"]["profileType"], ids)
+        return {"data": {"attributes": {"profileContent": T.base64.b64encode(plistlib.dumps({"ProvisionedDevices": ids})).decode()}}}
+    return {}
+T.asc = t_asc
+t_dev[:] = [("I1", "IPHONE"), ("I2", "IPHONE")]
+T.regen_profile()  # no Apple TV: the iOS profile only, no tvOS one asked for
+assert T.profile_udids() == {"I1", "I2"} and not T.TV_PROFILE.exists() and [v[1] for v in t_live.values()] == ["IOS_APP_ADHOC"]
+t_dev.append(("TV1", "APPLE_TV"))
+T.regen_profile()  # an enabled Apple TV: the iOS profile goes on without it, and a tvOS profile holds it
+assert T.profile_udids() == {"I1", "I2"} and plistlib.loads(T.TV_PROFILE.read_bytes())["ProvisionedDevices"] == ["TV1"]
+assert sorted(t_live.values()) == [("sidedrop adhoc", "IOS_APP_ADHOC", ["I1", "I2"]), ("sidedrop tvos adhoc", "TVOS_APP_ADHOC", ["TV1"])]
+T.regen_profile(); assert len(t_live) == 2  # made again, each replacing its own (the iOS one's name filter left the tvOS one alone)
+t_dev.pop()
+T.regen_profile()  # the Apple TV turned off: its profile is gone, at Apple and here; the iOS one stays
+assert not T.TV_PROFILE.exists() and [v[1] for v in t_live.values()] == ["IOS_APP_ADHOC"] and T.profile_udids() == {"I1", "I2"}
+t_live["X"] = ("sidedrop tvos adhoc", "TVOS_APP_ADHOC", ["TV1"]); t_dev.append(("TV1", "APPLE_TV"))
+def t_asc_tv_down(m, path, **kw):
+    if m == "POST" and kw["json"]["data"]["attributes"].get("profileType") == "TVOS_APP_ADHOC":
+        raise RuntimeError("App Store Connect POST /profiles: 503")
+    return t_asc(m, path, **kw)
+T.asc = t_asc_tv_down
+T.regen_profile()  # Apple failing the tvOS profile does not fail the iOS one (an iPhone registration goes on)
+assert T.profile_udids() == {"I1", "I2"} and not T.TV_PROFILE.exists()
 print("ok")
