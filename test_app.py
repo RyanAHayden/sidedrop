@@ -1799,7 +1799,7 @@ assert "Registered. Apple TV apps are being signed for it." in xpage and "Office
 xtv = next(d["id"] for d in x_dev if d["attributes"]["udid"] == TV_A)
 iph = xboss.get("/admin/iphones").data.decode(); assert "Sam iPhone" in iph and "Office TV" not in iph  # iPhones lists iPhones only
 assert "Office TV" not in xboss.get("/admin/devices.json").get_json()["html"] and "Office TV" in xboss.get("/admin/devices.json?kind=tv").get_json()["html"]
-assert re.search(r"Apple TVs</div><span class=val>1<", xboss.get("/admin").data.decode()) and X.manage_iphone_count() == 1
+assert re.search(r"Apple TVs</div><span class=val>1 of 100<", xboss.get("/admin").data.decode()) and X.manage_iphone_count() == 1
 # a UDID Apple doesn't know as an Apple TV: registered as IPOD, so turned off again and refused; an iPhone's UDID: refused, nothing made
 n = len(x_dev); r = xadd(xboss, FAKE)
 assert "Apple doesn&#39;t know this UDID as an Apple TV (it took it as an iPod touch)" in r.data.decode() and len(x_dev) == n + 1

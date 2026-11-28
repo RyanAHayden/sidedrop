@@ -102,11 +102,22 @@ Sign in with the admin password instead of the friends' one, on the sign-in scre
 
 Manage opens with a banner: green (**Signing works**: the certificate's kind, the App ID, and Push when the profile
 has it) when nothing is wrong, else the first problem Signing lists. Its rows come in three groups: **Friends**
-(iPhones, Invite Friends, Passwords), **Signing** (Certificate with its expiry, Profile with its capabilities and the
+(iPhones, Apple TVs, Invite Friends, Passwords), **Signing** (Certificate with its expiry, Profile with its capabilities and the
 iPhones in it; both open Signing) and **Apps** (App Sources, Files for Friends, iFizBox with the version served).
 
 - **iPhones**: Apple has no API to delete a device. Turning one off takes it out of the profile so its apps stop
   opening, but its slot only frees up at renewal.
+- **Apple TVs**: tvOS can't install a profile or open Safari, so an Apple TV is registered by its name and UDID, typed in
+  on Manage → Apple TVs (or by a friend on Settings → Apple TV; a One iPhone invite's guest may register one Apple TV).
+  Apple registers it and sets the device class from its own records, so only a real Apple TV's UDID works: a UDID Apple
+  takes as another kind of device is turned off again and refused (it still uses a slot until renewal). Apple TVs have
+  their own 100 slots a membership year, apart from iPhones. They are listed, renamed and turned off like iPhones, and go
+  in the tvOS profile, not the iPhones' one; Manage → iPhones no longer lists them. While Apple is still adding one (can
+  take a day), SideDrop asks again (at most once a minute when the Apple TV pages are opened, and hourly) and signs Apple
+  TV apps once it is on. Finding the UDID: pair the Apple TV (on it: Settings › Remotes and Devices › Remote App and
+  Devices), then read it in Xcode's Devices and Simulators window (Identifier), in Apple Configurator (UDID), or without a
+  Mac with `pymobiledevice3 remote pair` (type the PIN the TV shows) and `pymobiledevice3 remote rsd-info --remotepairing`
+  (UniqueDeviceID).
 - **Signing**: replace the API key, have Apple make a new certificate (if the account already has the most Apple
   allows, it lists them and you pick one to revoke; SideDrop never revokes one itself), or upload your own `cert.p12`
   under **Manual**. A new certificate gets a new profile and every app is signed again. Manage warns at the top when

@@ -132,7 +132,7 @@ Sign in with the admin password instead of the friends' one and **Settings → M
   <img src="docs/img/sources.png" alt="App Sources: the AltStore sources to mirror and sign" width="32%">
 </p>
 
-**iFizBox** edits the sources and settings iFizBox starts with, and Manage warns at the top when the certificate is
+**Apple TVs** registers an Apple TV by its UDID (tvOS has no profile or Safari step); friends can do the same on Settings → Apple TV. **iFizBox** edits the sources and settings iFizBox starts with, and Manage warns at the top when the certificate is
 about to expire or can't sign. The details are in [docs/configuration.md](docs/configuration.md#manage-in-more-detail).
 
 ## Configuration

@@ -2815,7 +2815,7 @@ MANAGE_MENU = """<style>.cw.ok{background:#e9f8e4;border-color:#9fd18f;color:#2f
 {% elif info %}<a class="cw ok" href=/admin/signing data-push><div><p>Signing works: {{ info.kind }}, App ID {{ app_id }}{{ ' with Push' if prof and prof.push }}</p></div></a>{% endif %}
 <h3 class=hdr>Friends</h3><div class="g mg2" id=mFriends>
 <a class="row mrow" href=/admin/iphones data-push>{{ icon('device') }}<div>iPhones</div><span class=val>{{ n_dev }} of {{ slots }}</span></a>
-<a class="row mrow" href=/admin/apple-tvs data-push>{{ icon('appleTV') }}<div>Apple TVs</div><span class=val>{{ n_tv }}</span></a>
+<a class="row mrow" href=/admin/apple-tvs data-push>{{ icon('appleTV') }}<div>Apple TVs</div><span class=val>{{ n_tv }} of {{ slots }}</span></a>
 <a class="row mrow" href=/admin/invites data-push>{{ icon('share') }}<div>Invite Friends</div></a>
 <a class="row mrow" href=/admin/passwords data-push>{{ icon('signInKey') }}<div>Passwords</div></a></div>
 <p class=ftr>Who can sign in, and the links that let a friend register one iPhone.</p>
