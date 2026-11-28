@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **F37** (follow-up, high) Apple TV spike (tvOS): with the API key in the signing folder, create a TVOS_APP_ADHOC profile for the App ID with a registered APPLE_TV device (Apple registers it as platform IOS, deviceClass APPLE_TV) and sign a tvOS IPA with zsign; record what works and what Apple refuses in journal/. Also find out whether an install needs a Mac: try pymobiledevice3 (Linux/Windows/Mac, tvOS 17+ over a RemoteXPC tunnel) against a paired Apple TV if one is on the network, and note xcrun devicectl as the Xcode route. Gates every Apple TV task after it. | files: journal/
 ### Follow-ups
 
 - [~] **F36** (follow-up, normal) Control session 2 asked the person: "Want me to queue the `/sync` fix as a task?" Carry on from their answer (the session, closed while it waited: https://claude.ai/code/session_012iEtdNSwuoDgUtMGEBjyja) BLOCKED: DECIDE: Want me to queue the `/sync` fix as a task? https://claude.ai/code/session_012iEtdNSwuoDgUtMGEBjyja (asked 2026-11-20 20:07)
