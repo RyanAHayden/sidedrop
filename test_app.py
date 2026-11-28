@@ -1858,13 +1858,12 @@ import html
 tv_dl = lambda h: html.unescape(re.search(r'href="https://x\.test(/tv/[^"]+)"', h).group(1))
 xn = X.app.test_client(); xn.get("/?password=friends-pass-f40"); h = xn.get("/").data.decode()  # a friend with no Apple TV
 assert "Phone App" in h and h.count('aria-label="Register first"') == 1 and "Couch Game" not in h and "id=tvapps" not in h and "devicectl" not in h
-for cl, udid in ((xf, TV_B), (xg, TV_C)):  # each friend's command names their own Apple TV
+for cl, udid in ((xf, TV_B), (xg, TV_C)):  # F44b: a friend gets Download IPA, no INSTALL and no commands to copy
     h = cl.get("/").data.decode()
     assert "id=tvapps" in h and "DOWNLOAD IPA" in h and h.count('aria-label="Register first"') == 1  # the iPhone app's row only
-    assert "pymobiledevice3 apps install --remotepairing &#39;Couch Game.ipa&#39;" in h and "pymobiledevice3 remote pair" in h
-    assert f"xcrun devicectl device install app --device {udid} &#39;Couch Game.ipa&#39;" in h, udid
-    assert h.count("devicectl") == 1 and "PhoneApp.ipa" not in h
-h = xboss.get("/").data.decode(); assert "id=tvapps" in h and "--device &lt;UDID&gt; &#39;Couch Game.ipa&#39;" in h and "in place of &lt;UDID&gt;" in h  # the admin: every Apple TV
+    assert "copyCmd" not in h and "devicectl" not in h and "data-go" not in h and "id=tvi" not in h and "computer paired with your Apple TV" in h
+    assert "PhoneApp.ipa" not in h and "Pair an Apple TV with the server" not in h
+h = xboss.get("/").data.decode(); assert "id=tvapps" in h and "Pair an Apple TV with the server" in h and "data-go" not in h  # the admin, nothing paired yet
 r = xn.get(tv_dl(h)); assert r.status_code == 200 and r.headers["Content-Disposition"].startswith("attachment") and r.data.startswith(b"PK")
 assert xn.get(tv_dl(h).split("?")[0]).status_code == 403  # the link is signed
 assert xn.get(tv_dl(h.replace("Couch%20Game.ipa", "PhoneApp.ipa"))).status_code in (403, 404)  # only an Apple TV app (and the signature names the file)
@@ -1910,7 +1909,7 @@ assert X.own_ipa_state(X.APPS / "Bulb.ipa") == "Couldn't sign Bulb: zsign exited
 X.resign = z_resign; (X.APPS / "Bulb.ipa").unlink(); X.sign_uploads(); assert X.own_sign_error["text"] == ""
 h = xboss.get("/").data.decode(); tv_at = h.index("id=tvapps")
 assert -1 < h.index("Lamp") < tv_at < h.index("Sofa"), "Lamp in the iPhone apps, Sofa under Apple TV"
-assert "pymobiledevice3 apps install --remotepairing Sofa.ipa" in h and "Lamp.ipa" not in h[tv_at:]
+assert 'download="Sofa.ipa"' in h and "Lamp.ipa" not in h[tv_at:]
 r = zup(io.BytesIO(b"hello"), "notes.txt"); assert r.status_code == 400 and "isn't an IPA" in r.get_json()["error"]
 r = zup(io.BytesIO(b"not a zip"), "Fake.ipa"); assert r.status_code == 400 and "isn't an IPA" in r.get_json()["error"] and not (X.APPS / "Fake.ipa").exists()
 (X.APPS / ".com.me.synced.version").write_text("3"); (X.APPS / "com.me.synced.ipa").write_bytes(z_ipa("Synced", "iphoneos").getvalue())
@@ -2000,7 +1999,7 @@ h = xboss.get("/admin/apple-tvs/pair").data.decode(); assert "r/office/tv" in h 
 assert "Pair Apple TV</div><span class=val>1 paired<" in xboss.get("/admin/apple-tvs").data.decode()
 T.child_cmd = lambda i, a, p: [sys.executable, "-c", "import time; print('PIN?', flush=True); time.sleep(60)"]
 p_slow = T.start(X.DATA, T.find_pairable()[0]); p_wait("pin"); p_slow.at -= T.PAIR_TIMEOUT + 1  # no PIN in time: given up
-assert "No PIN came" in p_wait("failed")["error"] and p_slow.proc.wait(10) is not None
+p_err = p_wait("failed")["error"]; assert "No PIN came" in p_err and p_slow.proc.wait(10) is not None, p_err
 T.child_cmd = lambda i, a, p: [sys.executable, "-c", "import sys, time; print('PIN?', flush=True); sys.stdin.readline(); time.sleep(60)"]
 p_slow = T.start(X.DATA, T.find_pairable()[0]); p_wait("pin"); assert T.send_pin("4711") and T.state()["state"] == "pairing"
 p_slow.at -= T.PAIR_TIMEOUT + 1  # the TV never finishes after the PIN: stopped too, whether or not the page asks
@@ -2011,5 +2010,68 @@ assert "else if(!live)return" in xboss.get("/admin/apple-tvs/pair").data.decode(
 T.find_pairable = lambda timeout=3.0: (_ for _ in ()).throw(OSError("Network is unreachable"))
 assert "couldn't look for Apple TVs" in xboss.get("/admin/apple-tvs/pair/find.json").get_json()["error"]
 assert "COPY app.py tvpair.py" in Path("Dockerfile").read_text() and "network_mode: host" in Path("compose.yaml").read_text()
+# F44b: INSTALL on the Apps tab's Apple TV section, per app and per Apple TV paired with the server (r/office/tv, paired above).
+# The TV is found on _remotepairing._tcp and its record matched by authTag; the install child is a fake that prints its steps.
+I = X.tvinstall
+from pymobiledevice3.remote.siphash import compute_auth_tag
+import base64
+i_irk, i_other = bytes(range(16)), bytes(range(16, 32))
+i_tag = lambda irk, ident: base64.b64encode(compute_auth_tag(irk, ident)).decode()
+R_INST, R_HOST = "Office TV._remotepairing._tcp.local", "Office-TV.local"
+r_txt = b"".join(bytes([len(s)]) + s for s in (b"identifier=ADV-ID-9", b"authTag=" + i_tag(i_irk, "ADV-ID-9").encode(), b"ver=24"))
+r_ans = struct.pack(">HHHHHH", 8, 0x8400, 0, 1, 0, 4) + p_rr(I.SERVICE, T.PTR, p_name(R_INST)) + \
+    p_rr(R_INST, T.SRV, struct.pack(">HHH", 0, 0, 49152) + p_name(R_HOST)) + p_rr(R_INST, T.TXT, r_txt) + p_rr(R_HOST, T.A, bytes([192, 168, 0, 20]))
+i_found = I.answers(T.dns_records(r_ans))
+assert i_found == [{"identifier": "ADV-ID-9", "authTag": i_tag(i_irk, "ADV-ID-9"), "address": "192.168.0.20", "port": 49152}], i_found
+assert I.answers(p_recs) == [] and T.missing_questions(T.dns_records(r_ans)[:1], I.SERVICE) == [(R_INST, T.SRV), (R_INST, T.TXT)]
+assert I.match(i_found, i_irk) == i_found[0] and I.match(i_found, i_other) is None  # the record is matched by authTag, not identifier
+with zipfile.ZipFile(X.SIGNED / "Sofa.ipa", "w") as z:  # a second Apple TV app (F43's Sofa was deleted above)
+    z.writestr("Payload/Sofa.app/Info.plist", plistlib.dumps({"CFBundleIdentifier": "com.me.sofa", "CFBundleDisplayName": "Sofa",
+        "CFBundleShortVersionString": "1.0", "DTPlatformName": "appletvos"}))
+h = xboss.get("/").data.decode(); tv_at = h.index("id=tvapps")
+assert 'id=tvi data-csrf="' in h and 'aria-label="Install Couch Game on r/office/tv"' in h and 'aria-label="Install Sofa on r/office/tv"' in h, h[tv_at:tv_at + 2500]
+assert 'data-app="Couch Game" data-tv="PAIR-ID-1"' in h and "DOWNLOAD IPA" in h[tv_at:] and "like a friend's\nin another house" in h and "Pair an Apple TV with the server" not in h
+for cl in (xf, xg, xn):  # friends: Download IPA only, never the server's Apple TVs
+    assert "data-go" not in cl.get("/").data.decode() and cl.get("/tv-install/state.json").status_code == 403
+assert xg.post("/tv-install", data={"csrf": gcsrf, "app": "Sofa", "tv": "PAIR-ID-1"}).status_code == 403
+assert xboss.post("/tv-install", data={"csrf": "nope", "app": "Sofa", "tv": "PAIR-ID-1"}).status_code == 403
+for bad in ({"app": "PhoneApp", "tv": "PAIR-ID-1"}, {"app": "Sofa", "tv": "NOT-PAIRED"}, {"app": "../signed/Sofa", "tv": "PAIR-ID-1"}):
+    r = xboss.post("/tv-install", data={"csrf": xcsrf, **bad}); assert r.status_code == 404 and "Reload the page" in r.get_json()["error"], bad
+I_FAKE = """import os, sys, time
+from pathlib import Path
+print("STEP finding", flush=True)
+if not (Path(os.environ["XDG_DATA_HOME"]) / "pymobiledevice3" / ("remote_" + sys.argv[1] + ".plist")).exists():
+    print("NORECORD", flush=True); sys.exit(2)
+if open(sys.argv[2], "rb").read(2) != b"PK": print("NOTFOUND", flush=True); sys.exit(2)
+print("found at 192.168.0.20:49152", flush=True); print("STEP connecting", flush=True); print("STEP installing", flush=True)
+for p in (5, 40, 90): print("PROGRESS", p, flush=True); time.sleep(float(os.environ.get("I_SLOW", "0")))
+print("INSTALLED", flush=True)"""
+i_cmds = []
+I.child_cmd = lambda ident, ipa: i_cmds.append((ident, Path(ipa).name)) or [sys.executable, "-c", I_FAKE, ident, str(ipa)]
+def i_wait(want, tv="PAIR-ID-1"):
+    end = time.time() + 20
+    while (s := xboss.get("/tv-install/state.json").get_json()["installs"].get(tv, {})).get("state") != want and time.time() < end:
+        time.sleep(0.05)
+    assert s.get("state") == want, s
+    return s
+r = xboss.post("/tv-install", data={"csrf": xcsrf, "app": "Sofa", "tv": "PAIR-ID-1"}).get_json()
+assert r["error"] is None and r["installs"]["PAIR-ID-1"]["app"] == "Sofa" and i_cmds == [("PAIR-ID-1", "Sofa.ipa")]
+assert i_wait("installed") == {"app": "Sofa", "tv": "r/office/tv", "state": "installed", "percent": 100, "error": None}
+os.environ["I_SLOW"] = "0.3"  # one install per Apple TV at a time: a second tap while one runs starts nothing
+xboss.post("/tv-install", data={"csrf": xcsrf, "app": "Couch Game", "tv": "PAIR-ID-1"}); i_wait("installing")
+r = xboss.post("/tv-install", data={"csrf": xcsrf, "app": "Sofa", "tv": "PAIR-ID-1"}).get_json()
+assert r["installs"]["PAIR-ID-1"]["app"] == "Couch Game" and len(i_cmds) == 3 - 1
+assert i_wait("installed")["app"] == "Couch Game"; del os.environ["I_SLOW"]
+(X.DATA / "pymobiledevice3" / "remote_PAIR-ID-1.plist").rename(X.DATA / "pymobiledevice3" / "gone.plist")
+xboss.post("/tv-install", data={"csrf": xcsrf, "app": "Sofa", "tv": "PAIR-ID-1"})
+assert "no pairing record for r/office/tv" in i_wait("failed")["error"]
+(X.DATA / "pymobiledevice3" / "gone.plist").rename(X.DATA / "pymobiledevice3" / "remote_PAIR-ID-1.plist")
+assert "didn't find r/office/tv on the network" in I.failure(["STEP finding", "NOTFOUND"], "r/office/tv")
+assert "refused the app's signature" in I.failure(["AppInstallError: ApplicationVerificationFailed"], "r/office/tv")
+assert I.failure(["Traceback (most recent call last):", "File x", "RuntimeError: boom"], "t") == "The install didn't finish. (RuntimeError: boom)"
+I.child_cmd = lambda ident, ipa: [sys.executable, "-c", "import time; print('STEP finding', flush=True); time.sleep(60)"]
+i_slow = I.start(X.DATA, T.paired(X.DATA)[0], "Sofa", X.SIGNED / "Sofa.ipa"); i_wait("finding"); i_slow.at -= I.INSTALL_TIMEOUT + 1
+assert "didn't answer for 10 minutes" in i_wait("failed")["error"] and i_slow.proc.wait(10) is not None  # a silent child is stopped
+assert "COPY app.py tvpair.py tvinstall.py" in Path("Dockerfile").read_text()
 assert "${PORT}" in Path("Dockerfile").read_text() and "pymobiledevice3==" in Path("requirements.txt").read_text()
 print("ok")

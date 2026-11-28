@@ -86,13 +86,18 @@ def dns_records(pkt):
 
 
 def find_pairable(timeout=3.0):
-    """The Apple TVs offering pairing now: [{name, identifier, address, port}], by name. Asks once, then once more for the
-    records of an answer that left some out (an SRV, TXT or address), and listens until timeout."""
+    """The Apple TVs offering pairing now: [{name, identifier, address, port}], by name."""
+    return pairable(browse(SERVICE, timeout))
+
+
+def browse(service, timeout=3.0):
+    """Every record answered for service (a legacy-unicast query): asks once, then once more for the records of an answer
+    that left some out (an SRV, TXT or address), and listens until timeout. F44b asks for _remotepairing._tcp with it."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 255)
         s.bind(("0.0.0.0", 0))  # not 5353: the answers come back to this port (legacy unicast)
-        s.sendto(dns_query([(SERVICE, PTR)]), MDNS)
+        s.sendto(dns_query([(service, PTR)]), MDNS)
         recs, asked, end = [], False, time.monotonic() + timeout
         while (left := end - time.monotonic()) > 0:
             s.settimeout(min(left, 0.25))
@@ -102,21 +107,21 @@ def find_pairable(timeout=3.0):
                 pass
             if not asked and time.monotonic() > end - timeout / 2:
                 asked = True
-                if missing := missing_questions(recs):
+                if missing := missing_questions(recs, service):
                     s.sendto(dns_query(missing), MDNS)
-        return pairable(recs)
+        return recs
     finally:
         s.close()
 
 
-def instances(recs):
-    return sorted({d for n, t, d in recs if t == PTR and n == SERVICE.lower() and d})
+def instances(recs, service=SERVICE):
+    return sorted({d for n, t, d in recs if t == PTR and n == service.lower() and d})
 
 
-def missing_questions(recs):
+def missing_questions(recs, service=SERVICE):
     """Queries for what the answers so far leave out: an instance's SRV and TXT, an SRV target's address."""
     have = {(n, t) for n, t, _ in recs}
-    qs = [(i, t) for i in instances(recs) for t in (SRV, TXT) if (i.lower(), t) not in have]
+    qs = [(i, t) for i in instances(recs, service) for t in (SRV, TXT) if (i.lower(), t) not in have]
     qs += [(d[1], A) for n, t, d in recs if t == SRV and (d[1].lower(), A) not in have]
     return qs
 
@@ -169,6 +174,7 @@ class Pairing:
             if time.time() - self.at > PAIR_TIMEOUT:
                 self.cancel("No PIN came in 5 minutes, so pairing stopped. Try again." if self.state in ("starting", "pin")
                             else "The Apple TV didn't finish pairing in 5 minutes. Try again.")
+                return  # F44b: poll() can stay None after the kill (read() holds the wait), and a second cancel overwrote the error
             time.sleep(0.5)
 
     def read(self):
