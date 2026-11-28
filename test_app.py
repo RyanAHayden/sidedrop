@@ -1658,4 +1658,20 @@ assert w_signs == [1] and W.load_json(W.WAITING) == {} and b"Waiting for Apple" 
 # a used invite whose UDID is missing from the profile shows Waiting, not Register
 W.save_json(W.WAITING, {"W-1": {"name": "Abram", "at": 1}}); W.PROFILE.write_bytes(plistlib.dumps({"ProvisionedDevices": []})); w_status[0] = "PROCESSING"; W.waiting_checked.clear()
 page = wg.get("/").data; assert b"Waiting for Apple" in page and b"Register iPhone" not in page
+# B31: an iPhone ENABLED at Apple but missing from the profile, and not in WAITING: the profile is made again and signing asked,
+# at most once an hour
+b31 = tmp / "b31"; (b31 / "apps").mkdir(parents=True)
+P = boot(b31, PASSWORD="friends-pass-b31", ADMIN_PASSWORD="admin-pass-b31", SECRET_KEY="p" * 32)
+p_enabled, p_regens, p_signs = ["P-1"], [], []
+P.asc = lambda m, path, **kw: {"data": [{"id": f"D{u}", "attributes": {"udid": u, "status": "ENABLED"}} for u in p_enabled]} if (m, path) == ("GET", "/devices") else {}
+P.resign_later = lambda: p_signs.append(1)
+def p_regen():
+    p_regens.append(1); P.PROFILE.write_bytes(plistlib.dumps({"ProvisionedDevices": list(p_enabled)}))
+P.regen_profile = p_regen
+P.PROFILE.write_bytes(plistlib.dumps({"ProvisionedDevices": ["P-1"]}))
+P.profile_catch_up(); assert p_regens == [] and p_signs == []  # the profile has every enabled iPhone: nothing to do
+p_enabled.append("P-2"); assert P.load_json(P.WAITING) == {}
+P.profile_catch_up(); assert p_regens == [] and p_signs == []  # asked Apple under an hour ago
+P.profile_checked[0] = 0; pb = P.app.test_client(); pb.post("/login", data={"password": "friends-pass-b31"})
+assert pb.post("/check").status_code == 200 and p_regens == [1] and p_signs == [1] and P.profile_udids() == {"P-1", "P-2"}
 print("ok")

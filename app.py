@@ -255,7 +255,31 @@ def retry_waiting(only=None):
             print(f"waiting iPhone {udid}: {e}", flush=True)
 
 
-reg_lock = threading.Lock()  # B17: registrations (and the profile they make) take this, not lock, so one never waits on a resign
+profile_checked = [0.0]  # B31: when profile_catch_up last asked Apple (at most once an hour)
+
+
+def profile_catch_up():
+    """B31: an iPhone ENABLED at Apple but missing from the profile (Apple finished adding it with nothing in WAITING to notice,
+    or it was enabled in the developer account by hand): make the profile again and sign again. Asks Apple at most once an hour."""
+    if not PROFILE.exists() or time.time() - profile_checked[0] < 3600:
+        return
+    profile_checked[0] = time.time()
+    try:
+        devices = asc("GET", "/devices", params={"filter[platform]": "IOS", "filter[status]": "ENABLED", "limit": 200})["data"]
+        with reg_lock:
+            missing = {(d.get("attributes") or {}).get("udid") for d in devices} - {None} - profile_udids()
+            if not missing:
+                return
+            print(f"profile lacks {len(missing)} enabled iPhone{'s' if len(missing) > 1 else ''}: making it again", flush=True)
+            before = profile_udids()
+            regen_profile()
+            if profile_udids() - before:
+                resign_later()
+    except Exception as e:
+        print(f"profile catch-up: {e}", flush=True)
+
+
+reg_lock =threading.Lock()  # B17: registrations (and the profile they make) take this, not lock, so one never waits on a resign
 
 
 def register(udid, name, invite=None):
@@ -694,6 +718,7 @@ def sync_loop():
     while True:
         sync_if_stale(0)
         resign_logged()  # a release is signed without anyone opening the page first
+        profile_catch_up()
         time.sleep(3600)
 
 
@@ -3609,6 +3634,7 @@ def check():
     sync_if_stale(60)
     resign_logged()
     retry_waiting()
+    profile_catch_up()
     return {"stamp": signed_stamp(), "build": BUILD}
 
 
