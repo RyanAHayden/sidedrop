@@ -115,7 +115,7 @@ default password stops working.
 <p align="center"><img src="docs/img/crop-setup.png" alt="The setup screen filled in: two passwords, the API key, its Issuer ID and the App ID" width="239"></p>
 
 **4. Register your own iPhone first**, then send friends the link and the password, or an invite link from Manage.
-Put IPAs in `data/apps/` or list AltStore sources (see [Apps, sources and files](#apps-sources-and-files)).
+Upload IPAs on **Manage → Your IPAs**, or put them in `data/apps/`, or list AltStore sources (see [Apps, sources and files](#apps-sources-and-files)).
 
 ## What the admin can do
 
@@ -156,7 +156,7 @@ Every variable, wildcard App IDs, the data folder and setting up without an iPho
 
 ## Apps, sources and files
 
-- **Your IPAs**: drop them in `data/apps/`; they're signed on the next page load.
+- **Your IPAs**: upload them on **Manage → Your IPAs** (signed at once), or drop them in `data/apps/` (signed on the next page load).
 - **AltStore sources**: one URL per line on **Manage → App Sources** (or `mirror-sources.txt`); new versions are
   signed within the hour. Other people's apps go under **Third-party sources**, with the bundle IDs to take.
 - **Files**: beside an app in `data/appfiles/<ipa name>/`, or for everyone on **Manage → Files for Friends**.

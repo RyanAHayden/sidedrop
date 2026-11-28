@@ -2861,9 +2861,10 @@ MANAGE_MENU = """<style>.cw.ok{background:#e9f8e4;border-color:#9fd18f;color:#2f
 <p class=ftr>Made again by itself when an iPhone registers. Apps keep their own bundle IDs and notifications.</p>
 <h3 class=hdr>Apps</h3><div class="g mg2" id=mApps>
 <a class="row mrow" href=/admin/sources data-push>{{ icon('sources') }}<div>App Sources</div><span class=val>{{ n_sources }}</span></a>
+<a class="row mrow" href=/admin/apps data-push>{{ icon('fromFile') }}<div>Your IPAs</div><span class=val>{{ n_ipas }}</span></a>
 <a class="row mrow" href=/admin/files data-push>{{ icon('fromFile') }}<div>Files for Friends</div><span class=val>{{ n_files }}</span></a>
 <a class="row mrow" href=/admin/ifizbox data-push>{{ icon('general') }}<div>iFizBox</div><span class=val>{{ ifz_v or 'Not yet' }}</span></a></div>
-<p class=ftr>The apps on the Apps tab come from these sources, signed for every registered iPhone.</p>"""
+<p class=ftr>The apps on the Apps tab come from these sources and your IPAs, signed for every registered iPhone and Apple TV.</p>"""
 
 
 def manage_menu():
@@ -2875,7 +2876,7 @@ def manage_menu():
     prof = profile_info()
     return page(MANAGE_CSS + MANAGE_MENU, back=MORE, title="Manage", cert=cert_status_cached(), n_dev=n_dev, expiry=expiry,
                 info=info, prof=prof, app_id=BUNDLE_ID or (prof and prof["app_id"]) or "not set", slots=SLOTS, ifz_v=ifizbox_served(),
-                n_files=len(shared_files()), n_sources=len(read_sources("mirror-sources.txt")) + len(read_sources("third-party-sources.txt")),
+                n_files=len(shared_files()), n_ipas=len(own_ipas()), n_sources=len(read_sources("mirror-sources.txt")) + len(read_sources("third-party-sources.txt")),
                 icon=row_icon, done=DONE.get(request.args.get("done", "")), err=None, certs=[], n_tv=len(tv_rows(cached_devices()[0])))
 
 
@@ -4014,6 +4015,142 @@ def admin_file_delete():
         abort(404)
     f.unlink()
     return redirect("/admin/files?done=deleted")
+
+
+# F43: Manage > Your IPAs: the admin's own IPAs, uploaded into apps/ (as dropping them there on the server did), listed with
+# Delete, and signed at once (iOS or tvOS by DTPlatformName, F41); App Sources' downloads (a .<name>.version marker) aren't listed
+def own_ipas():
+    return sorted((p for p in APPS.glob("*.ipa") if not (APPS / f".{p.stem}.version").exists()), key=lambda p: p.name.lower()) \
+        if APPS.exists() else []
+
+
+def own_ipa_state(p):
+    """What the row says after the kind: signed, waiting for its profile, or signing."""
+    out, tvos = SIGNED / p.name, is_tvos_ipa(p)
+    if out.exists() and out.stat().st_mtime >= p.stat().st_mtime and signer_stamp_file(out).exists():
+        return "Signed"
+    if tvos and not TV_PROFILE.exists():
+        return "Signed once an Apple TV is registered"
+    if not PROFILE.exists():
+        return "Signed once an iPhone registers"
+    if own_sign_error["text"].startswith(f"Couldn't sign {p.stem}:"):  # SignFailed's words, from the last signing after an upload
+        return own_sign_error["text"]
+    return "Signing…"
+
+
+own_sign_error = {"text": ""}
+
+
+def sign_uploads():
+    try:
+        with lock:
+            resign()  # signs only what changed
+        own_sign_error["text"] = ""
+    except Exception as e:
+        own_sign_error["text"] = str(e)
+        print("resign after an upload failed:", e, flush=True)
+
+
+def sign_uploads_now():
+    threading.Thread(target=sign_uploads, daemon=True).start()  # the Apps tab waits on lock
+
+
+IPA_ROW = """<div class=row data-file="{{ f.name }}"><div>{{ f.name }}<small>{{ 'Apple TV' if tvos(f) else 'iPhone' }} · {{ f.stat().st_size|filesizeformat }} · {{ state(f) }}</small></div>
+<form method=post action=/admin/apps/delete data-name="{{ f.name }}" onsubmit="if(!confirm('Delete '+this.dataset.name+'? Its signed copy goes too.'))return false">
+<input type=hidden name=csrf value="{{ csrf }}"><input type=hidden name=name value="{{ f.name }}"><button class="act red">DELETE</button></form></div>"""
+
+
+def _ipas_page_html():
+    """FILES_PAGE (F13's background per-file upload) aimed at /admin/apps, its rows IPA_ROW."""
+    swaps = ((FILE_ROW, IPA_ROW), ('x.open("POST","/admin/files")', 'x.open("POST","/admin/apps")'),
+             ("action=/admin/files ", "action=/admin/apps "), ("No files yet.", "No IPAs uploaded yet."),
+             ('<input type=file name=files id=upf multiple', '<input type=file name=files id=upf multiple accept=".ipa"'),
+             (">Choose Files<", ">Choose IPAs<"),
+             ("Listed on everyone's Files tab. A file with the same name is replaced.",
+              "Signed at once and listed on the Apps tab: iPhone apps for every iPhone, Apple TV apps under Apple TV. "
+              "An IPA with the same name is replaced."))
+    out = FILES_PAGE
+    for old, new in swaps:
+        assert old in out, old
+        out = out.replace(old, new)
+    return out
+
+
+IPAS_PAGE = _ipas_page_html()
+DONE.update({"ipa-deleted": "Deleted, with its signed copy."})
+
+
+def ipas_page(err=None):
+    return admin_page(ADMIN_CSS + IPAS_PAGE, "Your IPAs", files=own_ipas(), err=err, tvos=is_tvos_ipa, state=own_ipa_state)
+
+
+@app.get("/admin/apps")
+def admin_apps_page():
+    return admin_gate() or ipas_page()
+
+
+@app.post("/admin/apps")
+def admin_apps():
+    """Your IPAs' upload, as /admin/files: json=1 answers {"name", "size", "html": the IPA's row} or {"error"}."""
+    admin_check()
+    as_json = request.form.get("json") == "1"
+    saved, err = None, None
+    try:
+        APPS.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass  # the save below says why
+    for u in request.files.getlist("files"):
+        name = re.sub(r"[/\\\x00-\x1f]", "", (u.filename or "").rsplit("/", 1)[-1]).strip().lstrip(".")
+        if not name:
+            continue
+        if not name.lower().endswith(".ipa"):
+            err = f"{name} isn't an IPA: only .ipa files go here (other files go in Files for Friends)."
+            break
+        name = name[:-4] + ".ipa"
+        if (APPS / f".{name[:-4]}.version").exists():
+            err = f"{name} is an app from App Sources: give your IPA another name."
+            break
+        tmp = APPS / f".{name}.upload"
+        try:
+            u.save(tmp)
+            try:
+                ipa_info(tmp)
+            except Exception:
+                tmp.unlink(missing_ok=True)
+                err = f"{name} isn't an IPA: it has no Payload/<app>.app/Info.plist with a bundle ID."
+                break
+            tmp.replace(APPS / name)
+            saved = APPS / name
+        except OSError as e:
+            print("IPA upload failed:", e, flush=True)
+            tmp.unlink(missing_ok=True)
+            err = f"Couldn't save {name}: the server can't write to the data folder's apps/ ({e.strerror})."
+            break
+    if saved:
+        sign_uploads_now()
+    if err:
+        return ({"error": err}, 400 if "isn't an IPA" in err or "App Sources" in err else 500) if as_json else ipas_page(err)
+    if as_json:
+        if not saved:
+            return {"error": "No file came with the upload."}, 400
+        return {"name": saved.name, "size": saved.stat().st_size,
+                "html": render_template_string(IPA_ROW, f=saved, csrf=session["csrf"], tvos=is_tvos_ipa, state=own_ipa_state)}
+    return redirect("/admin/apps?done=files")
+
+
+@app.post("/admin/apps/delete")
+def admin_app_delete():
+    """Deletes an uploaded IPA, its signed copy and that copy's signer stamp: it leaves the Apps tab at once."""
+    admin_check()
+    f = next((p for p in own_ipas() if p.name == request.form.get("name")), None)  # only a listed IPA, never a path
+    if not f:
+        abort(404)
+    with lock:  # not while resign is signing it
+        f.unlink()
+        out = SIGNED / f.name
+        out.unlink(missing_ok=True)
+        signer_stamp_file(out).unlink(missing_ok=True)
+    return redirect("/admin/apps?done=ipa-deleted")
 
 
 @app.get("/f/<name>")
