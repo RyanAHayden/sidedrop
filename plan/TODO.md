@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **F38** Apps tab, Apple TV section: tvOS apps show Download IPA plus the install command to copy (the route the spike found: xcrun devicectl device install app --device <UDID> App.ipa, and the Mac-free one if it works) instead of the itms-services GET button, which only iOS has. Friends with no Apple TV never see it. | files: app.py, test_app.py | after: 
 - [ ] **F37** (follow-up, high) Apple TV spike (tvOS): with the API key in the signing folder, create a TVOS_APP_ADHOC profile for the App ID with a registered APPLE_TV device (Apple registers it as platform IOS, deviceClass APPLE_TV) and sign a tvOS IPA with zsign; record what works and what Apple refuses in journal/. Also find out whether an install needs a Mac: try pymobiledevice3 (Linux/Windows/Mac, tvOS 17+ over a RemoteXPC tunnel) against a paired Apple TV if one is on the network, and note xcrun devicectl as the Xcode route. Gates every Apple TV task after it. | files: journal/
 ### Follow-ups
 
