@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **F39** Apple TV profile: regen_profile() also writes a tvOS ad hoc profile (TVOS_APP_ADHOC, APPLE_TV devices only) next to the iOS one; the iOS profile stops listing Apple TVs. Tests stub App Store Connect as they do now. | files: app.py, test_app.py | after: F37
 - [ ] **F37** (follow-up, high) Apple TV spike (tvOS): with the API key in the signing folder, create a TVOS_APP_ADHOC profile for the App ID with a registered APPLE_TV device (Apple registers it as platform IOS, deviceClass APPLE_TV) and sign a tvOS IPA with zsign; record what works and what Apple refuses in journal/. Also find out whether an install needs a Mac: try pymobiledevice3 (Linux/Windows/Mac, tvOS 17+ over a RemoteXPC tunnel) against a paired Apple TV if one is on the network, and note xcrun devicectl as the Xcode route. Gates every Apple TV task after it. | files: journal/
 ### Follow-ups
 
