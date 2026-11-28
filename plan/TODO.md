@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **F42** Apps tab, Apple TV section: tvOS apps show Download IPA plus the install command to copy (the route the spike found: xcrun devicectl device install app --device <UDID> App.ipa, and the Mac-free one if it works) instead of the itms-services GET button, which only iOS has. Friends with no Apple TV never see it. | files: app.py, test_app.py | after: F40, F41
 - [ ] **F41** Sign tvOS apps: sign_ipa picks the tvOS profile for an IPA whose Info.plist DTPlatformName is appletvos (iOS profile otherwise), and skips the iOS-only groupfix dylib for tvOS. | files: app.py, test_app.py | after: F39
 - [ ] **F40** Register Apple TV: Manage gets an Apple TV page, where the admin or an invited friend adds a name and UDID (no profile or Safari step: tvOS cannot do either), registered with Apple and counted against the 100-device limit; list, rename and disable like iPhones. Say where the UDID is found (Xcode Devices window, Apple Configurator, or the pymobiledevice3 route from the spike). | files: app.py, test_app.py | after: F39
 - [ ] **F39** Apple TV profile: regen_profile() also writes a tvOS ad hoc profile (TVOS_APP_ADHOC, APPLE_TV devices only) next to the iOS one; the iOS profile stops listing Apple TVs. Tests stub App Store Connect as they do now. | files: app.py, test_app.py | after: F37
