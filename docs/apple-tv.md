@@ -181,6 +181,12 @@ This hasn't been tried. If `xcrun` says it is unable to find `devicectl`, set
 Tried: an Apple TV 4K (2nd generation) on tvOS 26.5, with a small test app signed with zsign, from Linux. Pairing, the
 UDID, installing and launching all worked. The test app was removed afterwards.
 
+Tried on 2026-11-28: the install step behind INSTALL (see [Install from the server](#install-from-the-server)),
+run from a TrueNAS server with a small test app and a pairing record copied from a computer, with `host_identifier`
+added to it. The app installed. This ran in a throwaway container with host networking, not in the live SideDrop app
+and not from the page. The record was a computer's pairing with the Apple TV, not one made by Pair Apple TV. The test
+app was removed afterwards.
+
 Not tried:
 
 - pymobiledevice3 on Windows;
@@ -190,7 +196,10 @@ Not tried:
 - other Apple TV models and tvOS versions;
 - real third-party tvOS apps, including ones with extensions;
 - how long a pairing lasts;
-- the whole flow through SideDrop's own pages on a real Apple TV.
+- the whole flow through SideDrop's own pages on a real Apple TV;
+- INSTALL on the live page, end to end;
+- Pair Apple TV on a real Apple TV;
+- installing a large app (only a very small one was installed).
 
 ## When it doesn't work
 
@@ -198,3 +207,10 @@ Not tried:
 - SideDrop says the UDID isn't one: check its form (see [Find the UDID](#find-the-udid)).
 - The Apple TV section is missing when there is no tvOS app, when no Apple TV is on (it is still waiting for Apple, or
   was turned off), or when this browser isn't the one that registered the Apple TV.
+- No INSTALL row under an Apple TV app: INSTALL is for the admin only, it needs an Apple TV paired with the server
+  (**Manage → Apple TVs → Pair Apple TV**), and the row is hidden while the app shows Signing…. If the whole Apple TV
+  section is missing, see the point above about the section.
+- INSTALL didn't find the Apple TV (the page says "The server didn't find `<name>` on the network."): check that the
+  Apple TV is on, awake and on the same network as the server.
+- INSTALL says "The Apple TV refused this server's pairing.": pair it again in **Manage → Apple TVs → Pair Apple TV**.
+  The TV must be on **Settings → Remotes and Devices → Remote App and Devices** while pairing.
