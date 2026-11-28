@@ -1723,4 +1723,40 @@ def t_asc_tv_down(m, path, **kw):
 T.asc = t_asc_tv_down
 T.regen_profile()  # Apple failing the tvOS profile does not fail the iOS one (an iPhone registration goes on)
 assert T.profile_udids() == {"I1", "I2"} and not T.TV_PROFILE.exists()
+# F41: a tvOS app (Info.plist DTPlatformName appletvos) is signed with the Apple TVs' profile, its entitlements from it, and
+# never gets the iOS-only group fix; an iOS app keeps the iOS profile. No Apple TV registered: sign_ipa refuses the tvOS app,
+# and resign skips it so the iPhone apps still sign; the tvOS profile changing signs the tvOS app again, not the iOS one
+b41 = tmp / "f41"; (b41 / "apps").mkdir(parents=True)
+V = boot(b41, PASSWORD="friends-pass-f41", ADMIN_PASSWORD="admin-pass-f41", SECRET_KEY="v" * 32, BUNDLE_ID="com.me.*")
+def v_prof(team):
+    return plistlib.dumps({"ProvisionedDevices": [team], "Entitlements": {"application-identifier": f"{team}.com.me.*",
+        "com.apple.developer.team-identifier": team, "keychain-access-groups": [f"{team}.*"], "get-task-allow": False}})
+V.PROFILE.write_bytes(v_prof("IOS"))
+for v_name, v_plat in (("TVApp", "appletvos"), ("PhoneApp", "iphoneos")):
+    with zipfile.ZipFile(b41 / "apps" / f"{v_name}.ipa", "w") as z:
+        z.writestr(f"Payload/{v_name}.app/Info.plist", plistlib.dumps({"CFBundleIdentifier": f"com.me.{v_name.lower()}",
+            "CFBundleExecutable": v_name, "DTPlatformName": v_plat}))
+        z.writestr(f"Payload/{v_name}.app/{v_name}", macho(probe_ents))  # an original with groups: an iOS app gets the fix
+assert V.is_tvos_ipa(b41 / "apps" / "TVApp.ipa") and not V.is_tvos_ipa(b41 / "apps" / "PhoneApp.ipa")
+assert not V.is_tvos_ipa(tmp / "apps" / "Demo.ipa") and not V.is_tvos_ipa(tmp / "not-there.ipa")  # no DTPlatformName: iOS
+v_signs = []
+def v_run(cmd, **kw):
+    v_signs.append((Path(cmd[cmd.index("-o") + 1]).name, Path(cmd[cmd.index("-m") + 1]), "-l" in cmd, plistlib.loads(Path(cmd[cmd.index("-e") + 1]).read_bytes())))
+    Path(cmd[cmd.index("-o") + 1]).write_bytes(b"signed")
+V.subprocess.run = v_run
+try:
+    V.sign_ipa(b41 / "apps" / "TVApp.ipa", b41 / "tv-signed.ipa"); raise AssertionError("signed with no tvOS profile")
+except V.SignFailed as e:
+    assert str(e) == "Couldn't sign TVApp: it is an Apple TV app, and no Apple TV is registered", str(e)
+assert v_signs == [] and not list(b41.glob(".tv-signed.ipa*"))
+V.resign()  # the tvOS app is skipped, the iOS one after it still signs
+assert [(n, m, l) for n, m, l, _ in v_signs] == [("PhoneApp.ipa", V.PROFILE, True)], v_signs
+assert v_signs[0][3]["application-identifier"] == "IOS.com.me.phoneapp" and not (b41 / "signed" / "TVApp.ipa").exists()
+V.TV_PROFILE.write_bytes(v_prof("TVT")); v_signs.clear()
+V.resign()  # an Apple TV registered: the tvOS app signs with its profile and entitlements, no group fix
+assert [(n, m, l) for n, m, l, _ in v_signs] == [("TVApp.ipa", V.TV_PROFILE, False)], v_signs
+assert v_signs[0][3]["application-identifier"] == "TVT.com.me.tvapp" and v_signs[0][3]["keychain-access-groups"] == ["TVT.com.me.tvapp"]
+v_signs.clear(); V.resign(); assert v_signs == [], "nothing changed: no sign"
+os.utime(V.TV_PROFILE, (time.time() + 5, time.time() + 5)); V.resign()  # the tvOS profile made again: the tvOS app only
+assert [n for n, *_ in v_signs] == ["TVApp.ipa"], v_signs
 print("ok")

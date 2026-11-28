@@ -72,7 +72,10 @@ makes two profiles. The iOS one ("sidedrop adhoc", `PROFILE_NAME`) holds every e
 no Apple TV. When at least one Apple TV is enabled in the account, a tvOS Ad Hoc profile ("sidedrop tvos adhoc",
 `TV_PROFILE_NAME`) holds the enabled Apple TVs and is kept as `data/tvos-adhoc.mobileprovision`. With no Apple TV
 enabled, the tvOS profile is deleted, since Apple refuses one with no devices. A failure making the tvOS profile is
-logged and never stops the iOS one. Signing tvOS apps with it is not built yet.
+logged and never stops the iOS one. An app whose Info.plist DTPlatformName is `appletvos` is signed with the tvOS profile,
+and its entitlements come from that profile too. It never gets the group fix dylib, which is built for iOS only. Every other
+app uses the iOS profile. While no Apple TV is enabled there is no tvOS profile, so an Apple TV app is not signed: re-signing
+skips it and the iPhone apps still sign. When the tvOS profile is made again, only the Apple TV apps are signed again.
 
 SideDrop makes the profile again when an iPhone registers or is turned on or off, when the signing files change on
 Manage, and when it starts and finds the profile made for another certificate or App ID (you changed `cert.p12`,

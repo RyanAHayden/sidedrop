@@ -434,7 +434,7 @@ def retarget(src, dst, old_id, new_id, extra={}):
             zout.writestr(item, data)
 
 
-def app_entitlements(bid):
+def app_entitlements(bid, profile=None):
     """The profile's entitlements, with a wildcard narrowed to this app, the way Xcode signs.
 
     zsign copies TEAM.com.you.* verbatim, and iOS can then match the app to a development
@@ -445,8 +445,9 @@ def app_entitlements(bid):
     and its developer's server can reach it. The keychain groups are narrowed (the profile has TEAM.*) to the app's
     own, TEAM.<its bundle ID>, first, then TEAM.<App ID> (B23, iFizBox B227): the first is the default group its items
     land in, so apps under one explicit App ID no longer share one keychain where one app clearing its items signs the
-    others out. The profile's app groups stay as they are; zsign puts the same entitlements on every extension."""
-    ents = embedded_plist(PROFILE.read_bytes())["Entitlements"]
+    others out. The profile's app groups stay as they are; zsign puts the same entitlements on every extension.
+    profile: the profile signing the app (F41: TV_PROFILE for a tvOS app), PROFILE when None."""
+    ents = embedded_plist((profile or PROFILE).read_bytes())["Entitlements"]
     team = ents["com.apple.developer.team-identifier"]
     appid = f"{team}.{bid}" if BUNDLE_ID.endswith("*") else ents["application-identifier"]
     ents["application-identifier"] = appid
@@ -600,19 +601,39 @@ def run_zsign(name, cmd):
         raise SignFailed(f"Couldn't sign {name}: {failed}")
 
 
+def is_tvos_ipa(path):
+    """F41: an Apple TV app, by its Info.plist's DTPlatformName (appletvos; iphoneos, or none, is an iOS app)."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            name = next(n for n in z.namelist() if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", n))
+            return plistlib.loads(z.read(name)).get("DTPlatformName") == "appletvos"
+    except (StopIteration, OSError, ValueError, zipfile.BadZipFile):
+        return False
+
+
+def signing_profile(src):
+    """F41: the profile an IPA is signed with: TV_PROFILE (Apple TVs) for a tvOS app, PROFILE (iPhones) otherwise."""
+    return TV_PROFILE if is_tvos_ipa(src) else PROFILE
+
+
 def sign_ipa(src, out):
     """Sign one IPA. Under an explicit App ID every app keeps its Info.plist bundle ID, iFizBox's own too: it is installed as
     com.ryha.ifizbox already (it fitted the old com.ryha.* wildcard), and iFizBox signs its own IPA the old way only when the
     installed copy has another ID. Extensions stay, signed with the app's entitlements (installd wants their IDs prefixed by
-    the app's, which keeping the IDs does); watch apps go (--rm_watch): no watch is in the profile."""
+    the app's, which keeping the IDs does); watch apps go (--rm_watch): no watch is in the profile.
+    F41: a tvOS app (DTPlatformName appletvos) is signed with the Apple TVs' profile, and without the group fix."""
     old_id = ipa_info(src)["id"]
     new_id = fit_bundle_id(old_id)
+    profile = signing_profile(src)
+    tvos = profile == TV_PROFILE
+    if not profile.exists():  # F41: a tvOS app with no Apple TV registered (Apple refuses a profile with none)
+        raise SignFailed(f"Couldn't sign {src.stem}: it is an Apple TV app, and no Apple TV is registered")
     extra = {"ifizbox-identity.plist": ifizbox_identity(), "web/transfer.link": ifizbox_transfer().encode()} if old_id == IFIZBOX_ID else {}
-    entitlements = app_entitlements(new_id or old_id)
+    entitlements = app_entitlements(new_id or old_id, profile)
     # B23: the group fix, for an app whose original signature names groups or keychain groups the profile can't give,
     # and (isolate) every app with a keychain group of its own (never iFizBox's own IPA, as iFizBox's signers). Its
-    # config goes in beside where zsign -l puts the dylib.
-    fix = None if old_id == IFIZBOX_ID else group_fix_plan(ipa_entitlements(src), entitlements, entitlements["keychain-access-groups"])
+    # config goes in beside where zsign -l puts the dylib. F41: never a tvOS app: the dylib is built for iOS only.
+    fix = None if old_id == IFIZBOX_ID or tvos else group_fix_plan(ipa_entitlements(src), entitlements, entitlements["keychain-access-groups"])
     if fix:
         extra[GROUPFIX_CONFIG] = plistlib.dumps(fix)
     rewrite = bool(new_id or extra)
@@ -630,7 +651,7 @@ def sign_ipa(src, out):
             gf_dir.mkdir(exist_ok=True)
             gf_copy.unlink(missing_ok=True)
             gf_copy.write_bytes(GROUPFIX_DYLIB.read_bytes())
-        run_zsign(src.stem, ["zsign", "-q", "-t", out.parent, "-k", P12, "-p", P12_PASSWORD, "-m", PROFILE,
+        run_zsign(src.stem, ["zsign", "-q", "-t", out.parent, "-k", P12, "-p", P12_PASSWORD, "-m", profile,
                              "-e", ents, "--rm_watch", *(["-l", gf_copy] if fix else []), "-o", out, tmp])
     finally:
         if fix:
@@ -671,7 +692,10 @@ def resign(force=False):
     for src in sorted(APPS.glob("*.ipa")):
         out = SIGNED / src.name
         sf = signer_stamp_file(out)
-        deps = [src, PROFILE] + [p for p in [conf(IFIZBOX_SOURCES), conf(IFIZBOX_SETTINGS)] if src.stem == IFIZBOX_ID and p.exists()]  # inside it
+        profile = signing_profile(src)  # F41: a tvOS app's is the Apple TVs' profile
+        if not profile.exists():  # an Apple TV app with no Apple TV registered: skipped, so the iPhone apps after it still sign
+            continue
+        deps = [src, profile] + [p for p in [conf(IFIZBOX_SOURCES), conf(IFIZBOX_SETTINGS)] if src.stem == IFIZBOX_ID and p.exists()]  # inside it
         if force or not out.exists() or out.stat().st_mtime < max(d.stat().st_mtime for d in deps) \
                 or not sf.exists() or sf.read_text() != stamp:
             sf.unlink(missing_ok=True)  # a sign that fails leaves no stamp, so the copy is tried again
