@@ -10,6 +10,7 @@ slots = 2
 notes = ".runner"
 joinable = ["plan/TODO.md", "plan/DONE.md", "journal/*/*.md"]
 untested = ["*.md", "docs/*", "journal/*"]
+remote = false
 
 [git]
 push = "origin"
