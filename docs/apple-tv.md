@@ -64,6 +64,8 @@ An Apple TV's UDID has one of two forms:
 - 40 hex digits. The Apple TV 4K (2nd generation) used for testing has this form.
 - 8 hex digits, a dash, then 16 hex digits.
 
+Don't guess the form from the chip or model: that Apple TV has an A12, and A12 iPhones use the second form.
+
 Type the UDID as it is read. If SideDrop says it isn't a UDID, check the form first.
 
 ## Register it
@@ -103,6 +105,9 @@ works without signing in, so `curl` or `wget` can use it, and it lasts 7 days.
   register the same UDID again on **Settings → Apple TV** there. The section then shows in that browser.
 
 ### Without a Mac
+
+The Apps tab labels this command "Linux, Windows or Mac (pymobiledevice3)": it needs no Mac, and only Linux has
+installed with it so far.
 
 In the folder with the IPA, run this, with `App.ipa` standing for the file's name (`<name>.ipa` on the page):
 
@@ -153,8 +158,10 @@ UDID, installing and launching all worked. The test app was removed afterwards.
 
 Not tried:
 
-- pymobiledevice3 on Windows or macOS;
-- Xcode, `xcrun devicectl` and Apple Configurator;
+- pymobiledevice3 on Windows;
+- installing from a Mac, with pymobiledevice3 or `xcrun devicectl` (before pairing, a Mac was checked with both and
+  neither listed the Apple TV; it was not tried again after pairing);
+- pairing in Xcode, and Apple Configurator;
 - other Apple TV models and tvOS versions;
 - real third-party tvOS apps, including ones with extensions;
 - how long a pairing lasts;
