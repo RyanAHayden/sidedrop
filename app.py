@@ -767,6 +767,7 @@ def sync_loop():
         sync_if_stale(0)
         resign_logged()  # a release is signed without anyone opening the page first
         profile_catch_up()
+        retry_tv_waiting()  # F40: an Apple TV Apple finished adding
         time.sleep(3600)
 
 
@@ -1503,6 +1504,9 @@ fieldset{border:0;margin:0;padding:0;min-width:0} fieldset:disabled{opacity:.55;
 {% else %}<a class="row mrow" href=#apps onclick="return nudge()">{{ row_icon('device') }}<div>Status</div><span class=val>Not registered</span></a>{% endif %}
 {% if stats and stats[1] %}<div class="row irow">{{ row_icon('calendar') }}<div>Apps Work Until</div><span class=val>{{ stats[1].strftime('%b %-d, %Y') }}</span></div>{% endif %}</div>
 <p class=ftr>{% if enrolled %}Every app on the Apps tab can install on this iPhone.{% else %}Register this iPhone on the Apps tab, then every app there can install on it.{% endif %}</p>
+{# F40: a friend's way to register an Apple TV; the admin's is Manage > Apple TVs #}
+{% if not is_admin %}<div class="g grp sg" id=sTV><a class="row mrow" href=/apple-tv data-push>{{ row_icon('appleTV') }}<div>Apple TV</div></a></div>
+<p class=ftr>Register an Apple TV by its UDID, so Apple TV apps can install on it.</p>{% endif %}
 {% if is_admin %}<h3 class=hdr>Admin Settings</h3><div class="g sg" id=sManage><a class="row mrow" href=/admin data-push>{{ row_icon('manage') }}<div>Manage</div></a>
 <a class="row mrow" href=/admin/invites data-push id=shareRow>{{ row_icon('share') }}<div>Share</div></a></div>{% endif %}
 <h3 class=hdr>Preferences</h3><div class="g sg" id=sTheme><a class="row mrow" href=/theme data-push>{{ row_icon('theme') }}<div>Theme</div><span class=val id=themeV>{{ theme_name }}</span></a></div>
@@ -2374,8 +2378,10 @@ def admin_device():
         raise
     update_cached_device(did, status=status)
     threading.Thread(target=resign_all, daemon=True).start()  # a profile without (or with) it, then every app signed with that
+    if request.form.get("kind") == "tv":  # F40: Manage > Apple TVs' switch
+        return {"ok": True, "html": tv_list_html(cached_devices()[0])} if request.form.get("json") else redirect("/admin/apple-tvs")
     if request.form.get("json"):
-        return {"ok": True, "html": device_list_html(device_rows(cached_devices()[0]))}
+        return {"ok": True, "html": device_list_html(device_rows(tv_rows(cached_devices()[0], tv=False)))}
     return redirect("/admin/iphones")
 
 
@@ -2643,7 +2649,7 @@ def manage_iphone_count():
     """iPhones registered, as Manage counts them without asking Apple: the saved list's, else the profile's."""
     listed, _ = cached_devices()
     try:
-        return len(listed) if listed is not None else len(profile_udids())
+        return len(tv_rows(listed, tv=False)) if listed is not None else len(profile_udids())
     except Exception:
         return 0
 
@@ -2809,6 +2815,7 @@ MANAGE_MENU = """<style>.cw.ok{background:#e9f8e4;border-color:#9fd18f;color:#2f
 {% elif info %}<a class="cw ok" href=/admin/signing data-push><div><p>Signing works: {{ info.kind }}, App ID {{ app_id }}{{ ' with Push' if prof and prof.push }}</p></div></a>{% endif %}
 <h3 class=hdr>Friends</h3><div class="g mg2" id=mFriends>
 <a class="row mrow" href=/admin/iphones data-push>{{ icon('device') }}<div>iPhones</div><span class=val>{{ n_dev }} of {{ slots }}</span></a>
+<a class="row mrow" href=/admin/apple-tvs data-push>{{ icon('appleTV') }}<div>Apple TVs</div><span class=val>{{ n_tv }}</span></a>
 <a class="row mrow" href=/admin/invites data-push>{{ icon('share') }}<div>Invite Friends</div></a>
 <a class="row mrow" href=/admin/passwords data-push>{{ icon('signInKey') }}<div>Passwords</div></a></div>
 <p class=ftr>Who can sign in, and the links that let a friend register one iPhone.</p>
@@ -2833,7 +2840,7 @@ def manage_menu():
     return page(MANAGE_CSS + MANAGE_MENU, back=MORE, title="Manage", cert=cert_status_cached(), n_dev=n_dev, expiry=expiry,
                 info=info, prof=prof, app_id=BUNDLE_ID or (prof and prof["app_id"]) or "not set", slots=SLOTS, ifz_v=ifizbox_served(),
                 n_files=len(shared_files()), n_sources=len(read_sources("mirror-sources.txt")) + len(read_sources("third-party-sources.txt")),
-                icon=row_icon, done=DONE.get(request.args.get("done", "")), err=None, certs=[])
+                icon=row_icon, done=DONE.get(request.args.get("done", "")), err=None, certs=[], n_tv=len(tv_rows(cached_devices()[0])))
 
 
 SPINNER = """<svg class=spin viewBox="0 0 24 24" aria-hidden=true><g stroke="#7f7f7f" stroke-width="2.2" stroke-linecap="round">{% for i in range(12) %}
@@ -2877,7 +2884,7 @@ def admin_iphones():
         return r
     listed, _ = cached_devices()
     e = load_json(REG_ERR)
-    return admin_page(IPHONES, "iPhones", list=device_list_html(device_rows(listed), loading=True),
+    return admin_page(IPHONES, "iPhones", list=device_list_html(device_rows(tv_rows(listed, tv=False)), loading=True),
                       reg_err=e and {**e, "when": ago(e["at"])})
 
 
@@ -2890,7 +2897,9 @@ def admin_devices_json():
         listed, failed = fetch_devices(), None
     except Exception as e:
         listed, failed = cached_devices()[0] or [], str(e)[:200]
-    rows = device_rows(listed)
+    if request.args.get("kind") == "tv":  # F40: Manage > Apple TVs
+        return {"ok": not failed, "error": failed, "html": tv_list_html(listed, failed=failed)}
+    rows = device_rows(tv_rows(listed, tv=False))
     return {"ok": not failed, "error": failed, "html": device_list_html(rows, failed=failed),
             "devices": [dict(d, added=d["added"].strftime("%Y-%m-%d") if d["added"] else None) for d in rows]}
 
@@ -2931,6 +2940,269 @@ def admin_iphone(did):
         return admin_page('<p class="c m">This iPhone isn\'t in the saved list. Go back to iPhones to load it from Apple.</p>', "iPhone",
                           back=("iPhones", "/admin/iphones"), err=err)
     return admin_page(IPHONE, d["name"] or "iPhone", back=("iPhones", "/admin/iphones"), d=d, err=err)
+
+
+# --- F40: Apple TVs. tvOS can't install a profile or open Safari, so an Apple TV is registered by its UDID, typed in by the admin
+# (Manage > Apple TVs) or a friend (Settings > Apple TV). Apple registers it as platform IOS and sets deviceClass APPLE_TV from its own
+# records of the hardware (F37: a made-up UDID came back IPOD), so only a real Apple TV's UDID is kept. It goes in the tvOS profile (F39).
+
+ROW_ICONS["appleTV"] = ("#55595f", [("e", "M2.4 4.4h19.2v12.8H2.4zM4.2 6.2v9.2h15.6V6.2z"), ("f", "M7.6 19.2h8.8v1.9H7.6z")])
+TV_WAITING = DATA / "tv-waiting.json"  # {udid: {name, at}}: Apple TVs Apple is still adding (status PROCESSING)
+tv_checked = {}  # udid: when retry_tv_waiting last asked Apple (at most once a minute each)
+
+
+class TVRefused(Exception):
+    """An Apple TV that can't be registered, with the reason to show (a wrong UDID, the slots used up, turned off by the admin)."""
+
+
+def clean_udid(text):
+    """The UDID as Apple TVs report it, or None: 40 hex digits (older models, lower case) or 8-16 hex digits (newer, upper case)."""
+    s = "".join((text or "").split())
+    if re.fullmatch(r"[0-9a-fA-F]{40}", s):
+        return s.lower()
+    if re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{16}", s):
+        return s.upper()
+    return None
+
+
+CLASS_NAMES = {"IPHONE": "an iPhone", "IPAD": "an iPad", "IPOD": "an iPod touch", "APPLE_WATCH": "an Apple Watch", "MAC": "a Mac",
+               "APPLE_VISION_PRO": "an Apple Vision Pro"}
+
+
+def device_class_name(d):
+    """Apple's deviceClass of a device, as words: "an iPhone"."""
+    c = (d.get("attributes") or {}).get("deviceClass") or ""
+    return CLASS_NAMES.get(c, f"a {c.replace('_', ' ').title()}" if c else "another device")
+
+
+def tv_profile_udids():
+    return set(embedded_plist(TV_PROFILE.read_bytes()).get("ProvisionedDevices", [])) if TV_PROFILE.exists() else set()
+
+
+def tv_rows(listed, tv=True):
+    """Apple's device list, Apple TVs only (tv=True) or everything else (the iPhones)."""
+    return [d for d in listed or [] if is_apple_tv(d) == tv]
+
+
+def set_tv_waiting(udid, name):
+    with waiting_lock:
+        w = load_json(TV_WAITING)
+        if name is None:
+            if w.pop(udid, None) is None:
+                return
+        else:
+            w[udid] = {"name": name, "at": w.get(udid, {}).get("at", int(time.time()))}
+        save_json(TV_WAITING, w)
+
+
+def tv_profile_now(udid):
+    """Under reg_lock: makes the profiles again so the tvOS one holds this enabled Apple TV, then signs again."""
+    regen_profile()
+    if udid not in tv_profile_udids():
+        raise RuntimeError("Apple made the Apple TV profile without this Apple TV (try again in a few minutes)")
+    resign_later()
+
+
+def register_apple_tv(udid, name, may_enable=False):
+    """Registers an Apple TV by its UDID at Apple and makes the tvOS profile with it. Returns "added", or "waiting" while Apple is
+    still adding it (retry_tv_waiting finishes then). Raises TVRefused with a reason to show. may_enable: the admin may turn on an
+    Apple TV that was turned off; a friend may not."""
+    with reg_lock:
+        found = asc("GET", "/devices", params={"filter[udid]": udid})["data"]
+        if found and not any(is_apple_tv(d) for d in found):
+            raise TVRefused(f"Apple has this UDID as {device_class_name(found[0])}, not an Apple TV. Check the UDID.")
+        found = [d for d in found if is_apple_tv(d)]
+        if not found:
+            if len(tv_rows(fetch_devices())) >= SLOTS:
+                raise TVRefused(f"All {SLOTS} Apple TV slots are used until the developer membership renews.")
+            made = asc("POST", "/devices", json={"data": {"type": "devices", "attributes": {
+                "name": name[:50], "udid": udid, "platform": "IOS"}}}).get("data") or {}
+            if made and not is_apple_tv(made):  # F37: Apple sets the class from its own records: not a real Apple TV's UDID
+                asc("PATCH", f"/devices/{made['id']}", json={"data": {"type": "devices", "id": made["id"], "attributes": {"status": "DISABLED"}}})
+                raise TVRefused(f"Apple doesn't know this UDID as an Apple TV (it took it as {device_class_name(made)}), "
+                                "so it was turned off again. Check the UDID: Apple still counts it until the membership renews.")
+            found = asc("GET", "/devices", params={"filter[udid]": udid})["data"] or ([made] if made else [])
+        status = lambda d: (d.get("attributes") or {}).get("status", "ENABLED")
+        if found and all(status(d) == "DISABLED" for d in found):
+            if not may_enable:
+                raise TVRefused("This Apple TV is registered but turned off. Ask the person who runs SideDrop to turn it on.")
+            for d in found:
+                asc("PATCH", f"/devices/{d['id']}", json={"data": {"type": "devices", "id": d["id"], "attributes": {"status": "ENABLED"}}})
+            found = asc("GET", "/devices", params={"filter[udid]": udid})["data"]
+        try:
+            fetch_devices()  # the saved list shows it at once
+        except Exception:
+            pass
+        if any(status(d) not in ("ENABLED", "DISABLED") for d in found):  # PROCESSING: can last a day, not an error
+            set_tv_waiting(udid, name)
+            return "waiting"
+        if udid not in tv_profile_udids():
+            tv_profile_now(udid)
+        set_tv_waiting(udid, None)
+        return "added"
+
+
+def retry_tv_waiting():
+    """An Apple TV Apple was still adding: once Apple says ENABLED, make the tvOS profile with it and sign again."""
+    for udid, w in list(load_json(TV_WAITING).items()):
+        if time.time() - tv_checked.get(udid, 0) < 60:
+            continue
+        tv_checked[udid] = time.time()
+        try:
+            found = asc("GET", "/devices", params={"filter[udid]": udid})["data"]
+            if not any((d.get("attributes") or {}).get("status") != "DISABLED" for d in found):
+                set_tv_waiting(udid, None)  # gone or turned off at Apple
+            elif any((d.get("attributes") or {}).get("status") == "ENABLED" for d in found):
+                with reg_lock:
+                    if udid not in tv_profile_udids():
+                        tv_profile_now(udid)
+                set_tv_waiting(udid, None)
+        except Exception as e:
+            print(f"waiting Apple TV {udid}: {e}", flush=True)
+
+
+UDID_HOW = """<h3 class=hdr>Where to Find the UDID</h3><div class=c><p class=m>An Apple TV can't install a profile or open Safari, so its UDID is read
+from a computer it is paired with. Pair it on the Apple TV at <b>Settings › Remotes and Devices › Remote App and Devices</b>, then:</p>
+<ul class=m><li><b>Xcode</b> (Mac): Window › Devices and Simulators, pick the Apple TV and copy its <b>Identifier</b>.</li>
+<li><b>Apple Configurator</b> (Mac): pick the paired Apple TV and copy the <b>UDID</b> from its info.</li>
+<li><b>Without a Mac</b> (Linux or Windows): install pymobiledevice3, run <code>pymobiledevice3 remote pair</code> and type the PIN the
+Apple TV shows, then <code>pymobiledevice3 remote rsd-info --remotepairing</code>: the UDID is <b>UniqueDeviceID</b>.</li></ul>
+<p class=m>Only the Apple TV's own UDID works: Apple checks it against its records.</p></div>"""
+TV_FORM = """<form class="c mg" method=post action="{{ action }}" onsubmit="this.querySelector('button').textContent='Registering…'">
+<input type=hidden name=csrf value="{{ csrf }}">{% if tv_err %}<p class=err>{{ tv_err }}</p>{% endif %}
+<label>Name<input name=name value="{{ tv_name }}" maxlength=50 autocomplete=off required></label>
+<label>UDID<input name=udid value="{{ tv_udid }}" class=udid autocapitalize=none autocorrect=off spellcheck=false autocomplete=off required
+ placeholder="00008110-001C… or 40 hex digits"></label>
+<button>Register Apple TV</button><small>Registered with Apple in your developer account, then Apple TV apps are signed for it.</small></form>"""
+DONE.update({"tv-added": "Registered. Apple TV apps are being signed for it.",
+             "tv-waiting": "Registered. Apple is still adding it, which can take up to a day; its apps are signed once Apple is done."})
+TV_LIST = """{% if devices %}<div class=g>{% for d in devices %}<div class="row drow{{ '' if d.on else ' off' }}"><a class=dl href="/admin/apple-tv/{{ d.id }}" data-push><b>{{ d.name }}</b><small>{{ d.model }}{% if d.waiting %} · Waiting for Apple{% endif %}</small></a>
+<label class=sw><input type=checkbox{{ ' checked' if d.on }}{{ ' disabled' if d.waiting }} data-id="{{ d.id }}" data-name="{{ d.name }}" aria-label="{{ d.name }}" onchange="tvSw(this)"><i></i><span class=k></span></label></div>{% endfor %}</div>{% endif %}
+{% if failed %}<p class="c err">Apple's developer service didn't answer, so this is the list saved {{ saved }}. Try again in a few minutes.<small>{{ failed }}</small></p>{% endif %}
+{% if devices %}<p class=ftr>{{ devices|length }} of {{ slots }} Apple TV slots used. Apple counts Apple TVs apart from iPhones; turned-off ones still count until your membership renews.</p>
+{% elif not loading %}<p class=ftr>No Apple TVs registered yet.</p>{% endif %}"""
+APPLE_TVS = """<div data-devs data-csrf="{{ csrf }}">{{ list|safe }}</div>
+<script>(function(){let box=document.currentScript.previousElementSibling;
+window.tvSw=function(i){let b=i.closest("[data-devs]"),on=i.checked;
+ if(!on&&!confirm("Turn off "+i.dataset.name+"? Its apps stop opening."))return void(i.checked=true);
+ let row=i.closest(".drow");row.classList.toggle("off",!on);
+ let f=new FormData();f.append("csrf",b.dataset.csrf);f.append("id",i.dataset.id);f.append("status",on?"ENABLED":"DISABLED");f.append("json","1");f.append("kind","tv");b.classList.add("busy");
+ fetch("/admin/device",{method:"POST",body:f,credentials:"same-origin"}).then(r=>r.json()).then(d=>{if(d.html==null)throw d.error;b.innerHTML=d.html})
+  .catch(e=>{i.checked=!on;row.classList.toggle("off",on);alert("Apple didn't answer. Try again in a few minutes."+(e?"\\n\\n"+e:""))}).finally(()=>b.classList.remove("busy"))};
+fetch("/admin/devices.json?kind=tv",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.html!=null)box.innerHTML=d.html}).catch(()=>{})})()</script>
+<h3 class=hdr>Add Apple TV</h3>""" + TV_FORM + UDID_HOW
+TV_DETAIL = """<div class=g><div class="row kvr"><div>Model</div><span class=val>{{ d.model or 'Unknown' }}</span></div>
+<div class="row kvr"><div>Added</div><span class=val>{{ d.added.strftime('%b %-d, %Y') if d.added else 'Unknown' }}</span></div>
+<div class="row kvr"><div>Status</div><span class=val>{{ 'Waiting for Apple' if d.waiting else 'On' if d.on else 'Off' }}</span></div>
+<div class=row><div>UDID<small class=udid>{{ d.udid }}</small></div></div></div>
+<h3 class=hdr>Rename</h3>
+<form class="c mg" method=post action="/admin/apple-tv/{{ d.id }}" onsubmit="this.querySelector('button').textContent='Renaming…'">
+<input type=hidden name=csrf value="{{ csrf }}"><input name=name value="{{ d.name }}" maxlength=50 aria-label=Name autocomplete=off required>
+<button>Rename</button><small>The name in your developer account, at developer.apple.com → Devices.</small></form>"""
+
+
+def tv_list_html(listed, loading=False, failed=None):
+    at = cached_devices()[1]
+    return render_template_string(TV_LIST, devices=device_rows(tv_rows(listed)), loading=loading, failed=failed, slots=SLOTS,
+                                  saved=ago(at) if at else "never")
+
+
+def tv_form_post(may_enable):
+    """The Register Apple TV form's POST: (done key, None) or (None, error)."""
+    name, udid = " ".join(request.form.get("name", "").split()), clean_udid(request.form.get("udid", ""))
+    if not 1 <= len(name) <= 50:
+        return None, "A name is 1 to 50 characters."
+    if not udid:
+        return None, "That isn't a UDID: it is 40 hex digits, or 8 hex digits, a dash and 16 more."
+    try:
+        return register_apple_tv(udid, name, may_enable=may_enable), None
+    except TVRefused as e:
+        return None, str(e)
+    except Exception as e:
+        print(f"registering Apple TV {udid} failed: {e}", flush=True)
+        return None, f"Apple didn't register it: {str(e)[:200]}"
+
+
+@app.route("/admin/apple-tvs", methods=["GET", "POST"])
+def admin_apple_tvs():
+    """Manage > Apple TVs: the Apple TVs at Apple (switches as on iPhones), and the form that registers one by its UDID."""
+    if r := admin_gate():
+        return r
+    err = None
+    if request.method == "POST":
+        admin_check()
+        done, err = tv_form_post(may_enable=True)
+        if done:
+            return redirect(f"/admin/apple-tvs?done=tv-{done}")
+    else:
+        retry_tv_waiting()
+    return admin_page(APPLE_TVS, "Apple TVs", list=tv_list_html(cached_devices()[0], loading=True), action="/admin/apple-tvs",
+                      tv_err=err, tv_name=request.form.get("name", "") if err else "", tv_udid=request.form.get("udid", "") if err else "")
+
+
+@app.route("/admin/apple-tv/<did>", methods=["GET", "POST"])
+def admin_apple_tv(did):
+    """One Apple TV's details from the saved list, and Rename (PATCH /v1/devices name)."""
+    if r := admin_gate():
+        return r
+    if not re.fullmatch(r"[A-Za-z0-9]{1,40}", did):
+        abort(404)
+    err, back = None, ("Apple TVs", "/admin/apple-tvs")
+    if request.method == "POST":
+        admin_check()
+        name = " ".join(request.form.get("name", "").split())
+        if not 1 <= len(name) <= 50:
+            err = "A name is 1 to 50 characters."
+        else:
+            try:
+                asc("PATCH", f"/devices/{did}", json={"data": {"type": "devices", "id": did, "attributes": {"name": name}}})
+                update_cached_device(did, name=name)
+                return redirect(f"/admin/apple-tv/{did}?done=renamed")
+            except Exception as e:
+                err = f"Apple didn't rename it: {str(e)[:200]}"
+    d = next((x for x in device_rows(tv_rows(cached_devices()[0])) if x["id"] == did), None)
+    if not d:
+        return admin_page('<p class="c m">This Apple TV isn\'t in the saved list. Go back to Apple TVs to load it from Apple.</p>', "Apple TV",
+                          back=back, err=err)
+    return admin_page(TV_DETAIL, d["name"] or "Apple TV", back=back, d=d, err=err)
+
+
+APPLE_TV = """{% if mine %}<div class=g><div class="row kvr"><div>Your Apple TV</div><span class=val>{{ mine }}</span></div></div>
+<p class=ftr>Your invite registers one Apple TV. For another, ask the person who runs SideDrop.</p>
+{% else %}""" + TV_FORM + UDID_HOW + "{% endif %}"
+
+
+@app.route("/apple-tv", methods=["GET", "POST"])
+def apple_tv_page():
+    """Settings > Apple TV: a friend (or an invite's guest, one Apple TV per invite) registers an Apple TV by its UDID."""
+    if not logged_in():
+        return redirect("/")
+    csrf = session.setdefault("tvcsrf", secrets.token_urlsafe(24))
+    tok = (session.get("pv") or ["", ""])[1] if is_guest() else None
+    inv = load_invites().get(tok, {}) if tok else {}
+    err = None
+    if request.method == "POST":
+        if not hmac.compare_digest(request.form.get("csrf", ""), csrf):
+            abort(403)
+        if inv.get("tv"):
+            err = "Your invite has registered an Apple TV already."
+        else:
+            done, err = tv_form_post(may_enable=is_admin())
+            if done:
+                if tok:
+                    with invites_lock:
+                        invs = load_invites()
+                        if tok in invs:
+                            invs[tok]["tv"] = {"udid": clean_udid(request.form["udid"]), "name": " ".join(request.form["name"].split())}
+                            save_json(INVITES, invs)
+                return redirect(f"/apple-tv?done=tv-{done}")
+    else:
+        retry_tv_waiting()
+    inv = load_invites().get(tok, {}) if tok else {}
+    default = f"{invite_name()}'s Apple TV" if invite_name() else "Apple TV"
+    return page(MANAGE_CSS + APPLE_TV, back=MORE, title="Apple TV", csrf=csrf, action="/apple-tv", mine=(inv.get("tv") or {}).get("name"),
+                tv_err=err, tv_name=request.form.get("name", "") if err else default, tv_udid=request.form.get("udid", "") if err else "",
+                done=DONE.get(request.args.get("done", "")) if request.args.get("done", "").startswith("tv-") else None, err=None, certs=[])
 
 
 SIGNING = """{% for lvl, t in cert %}<div class="cw{{ ' bad' if lvl == 'error' }}"><p>{{ t }}</p></div>{% endfor %}

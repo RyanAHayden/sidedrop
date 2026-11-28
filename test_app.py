@@ -517,7 +517,7 @@ assert '<a class="row mrow" href=/theme data-push>' + ico("theme") + "<div>Theme
 assert "Update Alerts" not in settings_tab and "id=pushSw" not in settings_tab  # C2: no update alerts
 # F26, the user's concept: the groups in order (This iPhone; Theme; Add to Home Screen; Help), each footer under its group,
 # then Sign Out and the version line; no iFizBox row (the tab bar has it), no About, no 'iPhones used' (Manage > iPhones has it)
-assert re.findall(r'<div class="g[^"]*" id=(s\w+)>', settings_tab) == ["sThis", "sTheme", "sHome", "sHelp", "sAdmin"]
+assert re.findall(r'<div class="g[^"]*" id=(s\w+)>', settings_tab) == ["sThis", "sTV", "sTheme", "sHome", "sHelp", "sAdmin"]  # F40: Apple TV
 # B19: a signed-in non-admin's way in to Admin Settings: an Admin Login row (after Help) that pushes /admin's password prompt
 assert '<a class="row mrow" href=/admin data-push id=adminRow>' + ico("lock") + "<div>Admin Login</div></a>" in settings_tab
 assert settings_tab.index("id=sHelp") < settings_tab.index("id=sAdmin") < settings_tab.index("Sign Out")
@@ -698,12 +698,12 @@ t0 = time.monotonic(); html = c.get("/admin").data.decode()
 assert time.monotonic() - t0 < 1, "Manage waited on Apple"
 for p in ("iphones", "signing", "passwords", "invites", "files", "sources", "ifizbox"):
     assert f"href=/admin/{p} data-push" in html, p
-assert html.count("<img class=rico src=\"data:image/svg+xml,%3Csvg") == 8 and "Files for Friends" in html and "App Sources" in html
+assert html.count("<img class=rico src=\"data:image/svg+xml,%3Csvg") == 9 and "Files for Friends" in html and "App Sources" in html
 # F26 Manage: Friends (iPhones N of 100, Invite Friends, Passwords), Signing (Certificate, Profile), Apps (App Sources, Files for Friends,
 # iFizBox), each with its footer; the rows push the same pages as before
 assert re.findall(r"<h3 class=hdr>(\w+)</h3>", html) == ["Friends", "Signing", "Apps"] and re.findall(r'class="g mg2" id=(m\w+)>', html) == ["mFriends", "mSigning", "mApps"]
 grp = lambda g: html[html.index(f"id={g}>"):].split("<p class=ftr>")[0]
-assert re.findall(r"<div>(\w[\w ]*)", grp("mFriends")) == ["iPhones", "Invite Friends", "Passwords"] and "<div>iPhones</div><span class=val>1 of 100</span>" in grp("mFriends")
+assert re.findall(r"<div>(\w[\w ]*)", grp("mFriends")) == ["iPhones", "Apple TVs", "Invite Friends", "Passwords"] and "<div>iPhones</div><span class=val>1 of 100</span>" in grp("mFriends")
 assert re.findall(r"<div>(\w[\w ]*)", grp("mSigning")) == ["Certificate", "Profile"] and "<small>Ad Hoc" in grp("mSigning") and "capabilit" in grp("mSigning")
 assert "<span class=val>1 iPhone</span>" in grp("mSigning") and grp("mSigning").count("href=/admin/signing data-push") == 2
 assert re.findall(r"<div>(\w[\w ]*)", grp("mApps")) == ["App Sources", "Files for Friends", "iFizBox"] and "<span class=val>0</span>" in grp("mApps")
@@ -1759,4 +1759,90 @@ assert v_signs[0][3]["application-identifier"] == "TVT.com.me.tvapp" and v_signs
 v_signs.clear(); V.resign(); assert v_signs == [], "nothing changed: no sign"
 os.utime(V.TV_PROFILE, (time.time() + 5, time.time() + 5)); V.resign()  # the tvOS profile made again: the tvOS app only
 assert [n for n, *_ in v_signs] == ["TVApp.ipa"], v_signs
+# F40: an Apple TV is registered by its UDID (no profile, no Safari): by the admin on Manage > Apple TVs or a friend on Settings >
+# Apple TV. Apple sets deviceClass from its own records, so a UDID that isn't a real Apple TV's is turned off again and refused;
+# an invite's guest registers one Apple TV; Manage > iPhones leaves Apple TVs out
+b40 = tmp / "f40"; (b40 / "apps").mkdir(parents=True)
+X = boot(b40, PASSWORD="friends-pass-f40", ADMIN_PASSWORD="admin-pass-f40", SECRET_KEY="x" * 32, BUNDLE_ID="com.me.app")
+TV_A, TV_B, TV_C, FAKE = "a" * 40, "00008110-001C5A3E2E91801E", "b" * 40, "c" * 40
+x_real = {TV_A: "APPLE_TV", TV_B: "APPLE_TV", TV_C: "APPLE_TV"}  # what Apple's records say each UDID is (anything else: IPOD)
+x_dev, x_calls, x_signs, x_new = [{"id": "DI1", "attributes": {"udid": "I-1", "name": "Sam iPhone", "status": "ENABLED", "deviceClass": "IPHONE"}}], [], [], ["ENABLED"]
+def x_asc(m, path, **kw):
+    x_calls.append((m, path, kw))
+    if m == "GET" and path == "/devices":
+        u = kw["params"].get("filter[udid]")
+        return {"data": [dict(d, attributes=dict(d["attributes"])) for d in x_dev if u in (None, d["attributes"]["udid"])]}
+    if m == "POST" and path == "/devices":
+        a = kw["json"]["data"]["attributes"]
+        assert a["platform"] == "IOS"
+        d = {"id": f"D{len(x_dev)}", "attributes": {"udid": a["udid"], "name": a["name"], "status": x_new[0], "deviceClass": x_real.get(a["udid"], "IPOD")}}
+        x_dev.append(d); return {"data": dict(d, attributes=dict(d["attributes"]))}
+    if m == "PATCH":
+        next(d for d in x_dev if d["id"] == path.split("/")[-1])["attributes"].update(kw["json"]["data"]["attributes"]); return {}
+    return {}
+X.asc = x_asc
+X.regen_profile = lambda: X.TV_PROFILE.write_bytes(plistlib.dumps({"ProvisionedDevices": [d["attributes"]["udid"] for d in x_dev
+    if d["attributes"]["status"] == "ENABLED" and d["attributes"]["deviceClass"] == "APPLE_TV"]}))
+X.resign_later = lambda: x_signs.append(1)
+assert X.clean_udid(" " + TV_A.upper() + " ") == TV_A and X.clean_udid(TV_B.lower()) == TV_B and X.clean_udid("12345") is None and X.clean_udid("") is None
+xboss = X.app.test_client(); xboss.get("/?password=admin-pass-f40")
+xpage = xboss.get("/admin/apple-tvs").data.decode()
+xcsrf = re.search(r'name=csrf value="([^"]+)"', xpage).group(1)
+assert "Register Apple TV" in xpage and "pymobiledevice3 remote rsd-info --remotepairing" in xpage and "UniqueDeviceID" in xpage and "Xcode" in xpage
+assert "Apple Configurator" in xpage and "No Apple TVs registered yet" in xboss.get("/admin/devices.json?kind=tv").get_json()["html"]
+xadd = lambda cl, udid, name="Office TV", url="/admin/apple-tvs", csrf=None: cl.post(url, data=dict(name=name, udid=udid, csrf=csrf or xcsrf))
+r = xadd(xboss, "not-a-udid"); assert r.status_code == 200 and "isn&#39;t a UDID" in r.data.decode() and not any(c[0] == "POST" for c in x_calls)
+r = xadd(xboss, TV_A); assert r.location == "/admin/apple-tvs?done=tv-added", r.location
+assert X.tv_profile_udids() == {TV_A} and x_signs == [1] and X.load_json(X.TV_WAITING) == {}
+xpage = xboss.get(r.location).data.decode()
+assert "Registered. Apple TV apps are being signed for it." in xpage and "Office TV" in xpage and "1 of 100 Apple TV slots used" in xpage
+xtv = next(d["id"] for d in x_dev if d["attributes"]["udid"] == TV_A)
+iph = xboss.get("/admin/iphones").data.decode(); assert "Sam iPhone" in iph and "Office TV" not in iph  # iPhones lists iPhones only
+assert "Office TV" not in xboss.get("/admin/devices.json").get_json()["html"] and "Office TV" in xboss.get("/admin/devices.json?kind=tv").get_json()["html"]
+assert re.search(r"Apple TVs</div><span class=val>1<", xboss.get("/admin").data.decode()) and X.manage_iphone_count() == 1
+# a UDID Apple doesn't know as an Apple TV: registered as IPOD, so turned off again and refused; an iPhone's UDID: refused, nothing made
+n = len(x_dev); r = xadd(xboss, FAKE)
+assert "Apple doesn&#39;t know this UDID as an Apple TV (it took it as an iPod touch)" in r.data.decode() and len(x_dev) == n + 1
+assert x_dev[-1]["attributes"]["status"] == "DISABLED" and FAKE not in X.tv_profile_udids() and FAKE in r.data.decode()  # the form keeps what was typed
+x_dev[0]["attributes"]["udid"] = "e" * 40; n_posts = len([c for c in x_calls if c[0] == "POST"])
+r = xadd(xboss, "e" * 40); assert "Apple has this UDID as an iPhone, not an Apple TV" in r.data.decode() and len([c for c in x_calls if c[0] == "POST"]) == n_posts
+# rename and the switch, as on iPhones
+X.fetch_devices()
+assert "Office TV" in xboss.get(f"/admin/apple-tv/{xtv}").data.decode()
+r = xboss.post(f"/admin/apple-tv/{xtv}", data=dict(name="  Den   TV ", csrf=xcsrf)); assert r.location == f"/admin/apple-tv/{xtv}?done=renamed"
+assert next(d for d in x_dev if d["id"] == xtv)["attributes"]["name"] == "Den TV" and "Den TV" in xboss.get(r.location).data.decode()
+assert xboss.get("/admin/apple-tv/DI1").status_code == 200 and "This Apple TV isn't in the saved list" in xboss.get("/admin/apple-tv/DI1").data.decode()
+X.resign_all = lambda: None
+d = xboss.post("/admin/device", data=dict(id=xtv, status="DISABLED", json="1", kind="tv", csrf=xcsrf)).get_json()
+assert d["ok"] and "drow off" in d["html"] and "Den TV" in d["html"] and "Sam iPhone" not in d["html"]
+assert next(x for x in x_dev if x["id"] == xtv)["attributes"]["status"] == "DISABLED"
+X.regen_profile(); assert TV_A not in X.tv_profile_udids()  # what resign_all does in the background
+# a friend: Settings > Apple TV registers one; a turned-off one is the admin's to turn on; Apple still adding: waiting, then done
+xf = X.app.test_client(); xf.get("/?password=friends-pass-f40")
+assert 'href=/apple-tv data-push' in xf.get("/").data.decode()
+fp = xf.get("/apple-tv").data.decode(); fcsrf = re.search(r'name=csrf value="([^"]+)"', fp).group(1)
+assert "Register Apple TV" in fp and 'value="Apple TV"' in fp and xf.get("/admin/apple-tvs").status_code == 302
+assert xf.post("/apple-tv", data=dict(name="TV", udid=TV_B, csrf="wrong")).status_code == 403
+r = xadd(xf, TV_A, url="/apple-tv", csrf=fcsrf); assert "registered but turned off" in r.data.decode() and TV_A not in X.tv_profile_udids()
+x_new[0] = "PROCESSING"; x_signs.clear()
+r = xadd(xf, TV_B.lower(), name="Lounge", url="/apple-tv", csrf=fcsrf); assert r.location == "/apple-tv?done=tv-waiting", r.data
+assert "still adding it" in xf.get(r.location).data.decode() and TV_B in X.load_json(X.TV_WAITING) and TV_B not in X.tv_profile_udids() and x_signs == []
+X.tv_checked.clear(); xf.get("/apple-tv"); assert TV_B in X.load_json(X.TV_WAITING) and x_signs == []  # still PROCESSING: nothing changes
+next(d for d in x_dev if d["attributes"]["udid"] == TV_B)["attributes"]["status"] = "ENABLED"
+xf.get("/apple-tv"); assert TV_B in X.load_json(X.TV_WAITING), "asked Apple again within the minute"
+X.tv_checked.clear(); X.retry_tv_waiting(); assert X.load_json(X.TV_WAITING) == {} and TV_B in X.tv_profile_udids() and x_signs == [1]
+r = xadd(xboss, TV_A, name="Den TV"); assert r.location == "/admin/apple-tvs?done=tv-added" and TV_A in X.tv_profile_udids()  # the admin turns it on again
+# an invite's guest registers one Apple TV; the second is refused
+x_new[0] = "ENABLED"
+xtok = re.search(r"new=([\w-]+)$", xboss.post("/admin/invites", data=dict(do="new", name="Abram", csrf=xcsrf)).location).group(1)
+xg = X.app.test_client(); xg.get(f"/invite/{xtok}")
+gp = xg.get("/apple-tv").data.decode(); gcsrf = re.search(r'name=csrf value="([^"]+)"', gp).group(1)
+assert "Abram&#39;s Apple TV" in gp and xg.get("/admin/apple-tvs").status_code == 403
+r = xadd(xg, TV_C, name="Abram's Apple TV", url="/apple-tv", csrf=gcsrf); assert r.location == "/apple-tv?done=tv-added"
+assert X.load_invites()[xtok]["tv"] == {"udid": TV_C, "name": "Abram's Apple TV"} and TV_C in X.tv_profile_udids()
+gp = xg.get("/apple-tv").data.decode(); assert "Your Apple TV" in gp and "Register Apple TV" not in gp
+n = len(x_dev); r = xadd(xg, "f" * 40, url="/apple-tv", csrf=gcsrf); assert "Your Apple TV" in r.data.decode() and len(x_dev) == n and not any(c[2].get("params", {}).get("filter[udid]") == "f" * 40 for c in x_calls)
+# the Apple TV slots: 100 a membership year, counted apart from the iPhones
+x_dev.extend({"id": f"T{i}", "attributes": {"udid": f"{i:040x}", "status": "DISABLED", "deviceClass": "APPLE_TV"}} for i in range(100 - len(X.tv_rows(x_dev))))
+n = len(x_dev); r = xadd(xboss, "9" * 40); assert "All 100 Apple TV slots are used" in r.data.decode() and len(x_dev) == n
 print("ok")
