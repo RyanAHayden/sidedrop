@@ -2001,6 +2001,13 @@ assert "Pair Apple TV</div><span class=val>1 paired<" in xboss.get("/admin/apple
 T.child_cmd = lambda i, a, p: [sys.executable, "-c", "import time; print('PIN?', flush=True); time.sleep(60)"]
 p_slow = T.start(X.DATA, T.find_pairable()[0]); p_wait("pin"); p_slow.at -= T.PAIR_TIMEOUT + 1  # no PIN in time: given up
 assert "No PIN came" in p_wait("failed")["error"] and p_slow.proc.wait(10) is not None
+T.child_cmd = lambda i, a, p: [sys.executable, "-c", "import sys, time; print('PIN?', flush=True); sys.stdin.readline(); time.sleep(60)"]
+p_slow = T.start(X.DATA, T.find_pairable()[0]); p_wait("pin"); assert T.send_pin("4711") and T.state()["state"] == "pairing"
+p_slow.at -= T.PAIR_TIMEOUT + 1  # the TV never finishes after the PIN: stopped too, whether or not the page asks
+end = time.time() + 20
+while p_slow.proc.poll() is None and time.time() < end: time.sleep(0.05)
+assert p_slow.proc.poll() is not None and "didn't finish pairing" in p_wait("failed")["error"]
+assert "else if(!live)return" in xboss.get("/admin/apple-tvs/pair").data.decode()  # a pairing that ended before isn't shown again (no reload loop)
 T.find_pairable = lambda timeout=3.0: (_ for _ in ()).throw(OSError("Network is unreachable"))
 assert "couldn't look for Apple TVs" in xboss.get("/admin/apple-tvs/pair/find.json").get_json()["error"]
 assert "COPY app.py tvpair.py" in Path("Dockerfile").read_text() and "network_mode: host" in Path("compose.yaml").read_text()

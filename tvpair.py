@@ -160,6 +160,16 @@ class Pairing:
         self.proc = subprocess.Popen(child_cmd(tv["identifier"], tv["address"], tv["port"]), stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=child_env(self.data))
         threading.Thread(target=self.read, daemon=True).start()
+        threading.Thread(target=self.watch, daemon=True).start()
+
+    def watch(self):
+        """Stops a child that waits too long: for the TV or the PIN (PAIR_TIMEOUT from the start), or pairing after the PIN
+        (PAIR_TIMEOUT from the PIN), whether or not anyone is looking at the page."""
+        while self.proc.poll() is None:
+            if time.time() - self.at > PAIR_TIMEOUT:
+                self.cancel("No PIN came in 5 minutes, so pairing stopped. Try again." if self.state in ("starting", "pin")
+                            else "The Apple TV didn't finish pairing in 5 minutes. Try again.")
+            time.sleep(0.5)
 
     def read(self):
         for line in self.proc.stdout:
@@ -179,7 +189,7 @@ class Pairing:
     def pin(self, pin):
         if self.state != "pin":
             return False
-        self.state = "pairing"
+        self.state, self.at = "pairing", time.time()
         try:
             self.proc.stdin.write(pin + "\n")
             self.proc.stdin.flush()
@@ -193,8 +203,6 @@ class Pairing:
             self.proc.kill()
 
     def view(self):
-        if self.proc.poll() is None and time.time() - self.at > PAIR_TIMEOUT:
-            self.cancel("No PIN came in 5 minutes, so pairing stopped. Try again.")
         return {"state": self.state, "name": self.tv["name"], "error": self.error}
 
 

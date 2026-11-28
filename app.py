@@ -3225,11 +3225,14 @@ Remote App and Devices</b> and stay on it. Then find it here, pick it and type t
 <p class=ftr>Paired with this server. An Apple TV keeps the pairing until it is removed on Remote App and Devices.</p>
 {% else %}<p class=ftr>No Apple TVs paired yet.</p>{% endif %}
 <script>(function(){let box=document.getElementById("tvp"),found=box.querySelector("[data-found]"),pin=box.querySelector("[data-pin]"),
- msg=box.querySelector("[data-msg]"),find=box.querySelector("[data-find]"),timer=0;
+ msg=box.querySelector("[data-msg]"),find=box.querySelector("[data-find]"),timer=0,live=false;
 function say(t,bad){msg.hidden=!t;msg.textContent=t||"";msg.className="c"+(bad?" err":"")}
 function post(url,data){let f=new FormData();f.append("csrf",box.dataset.csrf);for(let k in data)f.append(k,data[k]);
  return fetch(url,{method:"POST",body:f,credentials:"same-origin"}).then(r=>r.json())}
-function show(s){clearTimeout(timer);pin.hidden=s.state!="pin";
+function show(s){clearTimeout(timer);
+ if(s.state=="starting"||s.state=="pin"||s.state=="pairing")live=true;
+ else if(!live)return; /* a pairing that ended before this page opened: its result isn't shown again */
+ pin.hidden=s.state!="pin";
  if(s.state=="pin"){box.querySelector("[data-pinfor]").textContent="The PIN "+s.name+" shows.";say("");pin.querySelector("input").focus()}
  else if(s.state=="starting")say("Asking "+s.name+" to pair…");
  else if(s.state=="pairing")say("Pairing with "+s.name+"…");
@@ -3246,7 +3249,7 @@ find.onclick=function(){find.disabled=true;find.textContent="Finding…";say("")
   let g=document.createElement("div");g.className="g";
   d.tvs.forEach(t=>{let r=document.createElement("a");r.className="row mrow";r.href="#";r.innerHTML="<div><b></b><small></small></div>";
    r.querySelector("b").textContent=t.name;r.querySelector("small").textContent=t.address;
-   r.onclick=e=>{e.preventDefault();say("");post("/admin/apple-tvs/pair/start",{identifier:t.identifier}).then(show).catch(()=>say("The server didn't answer.",true))};
+   r.onclick=e=>{e.preventDefault();live=true;say("");post("/admin/apple-tvs/pair/start",{identifier:t.identifier}).then(show).catch(()=>say("The server didn't answer.",true))};
    g.appendChild(r)});
   found.appendChild(g)}).catch(()=>say("The server didn't answer. Try again.",true)).finally(()=>{find.disabled=false;find.textContent="Find Apple TVs"})};
 pin.onsubmit=function(e){e.preventDefault();let v=pin.querySelector("input");pin.hidden=true;

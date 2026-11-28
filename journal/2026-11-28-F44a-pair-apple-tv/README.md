@@ -20,8 +20,10 @@ Findings, all tested 2026-11-28 on the NAS (truenas, 192.168.0.3), on the same L
 - tvpair.py (new module):
   - find_pairable: legacy-unicast mDNS for _remotepairing-manual-pairing._tcp.
   - Pairing: one at a time, in a child process (`python tvpair.py pair ID ADDRESS PORT`) that runs pymobiledevice3's RemotePairingManualPairingService. pymobiledevice3 asks the PIN with input(), so the child prints PIN? and reads the PIN from stdin.
-  - The paired list is in data/tv-paired.json. The child gets XDG_DATA_HOME and HOME set to the data folder, so the pairing record lands in data/pymobiledevice3/remote_<identifier>.plist.
-  - A pairing waiting more than 5 minutes for a PIN is stopped.
+  - The paired list is in data/tv-paired.json. The child gets XDG_DATA_HOME and HOME set to the data folder, so the pairing record lands in data/pymobiledevice3/remote_<identifier>.plist. That identifier is the one the TV advertises on the pairing screen (_remotepairing-manual-pairing._tcp), the one pymobiledevice3's `remote pair` names its record after too; tv-paired.json is keyed by it.
+  - A watchdog thread stops the child after 5 minutes with no PIN, or 5 minutes after the PIN with no answer from the TV, whether or not the page is open.
+  - The page shows only a pairing started while it is open (or still running), so a finished pairing doesn't reload it again and an old error doesn't come back (found by the spec review).
+- Kept although the brief didn't name them: tvpair.py is its own module (the project's rule for a new area), tv-paired.json holds the paired TVs' names for the list (the pymobiledevice3 record has none), and PORT follows from host networking having no port mapping.
   - `python tvpair.py find` prints what it finds.
 - app.py:
   - Manage → Apple TVs gets a "Pair Apple TV" row with "N paired".
@@ -70,4 +72,6 @@ pymobiledevice3's `apps install --remotepairing` browses _remotepairing._tcp wit
 - Pairing a real Apple TV from the page. No person was at the TV, and the TV has to be on Remote App and Devices with someone reading the PIN. The follow-up task (T2) does it after the live app switches to host networking.
 - The live TrueNAS app with host networking. It was not switched (see above).
 - That the TV answers a legacy-unicast query for _remotepairing-manual-pairing._tcp while on the pairing screen. It was tested only for _remotepairing._tcp, which the same mDNSResponder answers. The manual-pairing service shows only on that screen.
+- The wrong-PIN message: failure() takes a wrong PIN from pymobiledevice3's AssertionError in verify_server_proof (read in its source, 11.61.1 and 11.66.1); only the fake child was run.
+- That real pymobiledevice3, run as tvpair's child, writes its record under data/pymobiledevice3 (from its source: XDG_DATA_HOME when ~/.pymobiledevice3 doesn't exist; HOME is the data folder too). Only the fake child was run.
 - tvOS versions other than 26.5, and other Apple TV models.
