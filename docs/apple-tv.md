@@ -108,7 +108,7 @@ and needs no pymobiledevice3 and no computer:
    shows, and tap **Pair**.
 
 The Apple TV must also be registered and on (see [Register it](#register-it)). Finding its UDID still needs a computer
-or a Mac (see [Find the UDID](#find-the-udid)).
+(Linux, Windows or Mac, see [Find the UDID](#find-the-udid)).
 
 Then, on the Apps tab, each Apple TV app has one **INSTALL** row per paired Apple TV. Tap it. The row shows Finding…,
 Connecting…, Sending the app… (no percent), Installing… N%, then Installed. or the error. The row is hidden while the app
@@ -181,16 +181,8 @@ This hasn't been tried. If `xcrun` says it is unable to find `devicectl`, set
 Tried: an Apple TV 4K (2nd generation) on tvOS 26.5, with a small test app signed with zsign, from Linux. Pairing, the
 UDID, installing and launching all worked. The test app was removed afterwards.
 
-Tried on 2026-11-28: the install step behind INSTALL, run from a TrueNAS server on the same network, with a small test app
-and a copy of a computer's pairing record, adjusted with the host identifier. The app installed, and was removed
-afterwards.
-
 Not tried:
 
-- the INSTALL button on the live page, end to end;
-- Pair Apple TV on a real Apple TV (the page's Find was checked on the NAS, with no TV on the pairing screen), or an
-  install after pairing from the server;
-- a large app;
 - pymobiledevice3 on Windows;
 - installing from a Mac, with pymobiledevice3 or `xcrun devicectl` (before pairing, a Mac was checked with both and
   neither listed the Apple TV; it was not tried again after pairing);
@@ -203,11 +195,6 @@ Not tried:
 ## When it doesn't work
 
 - The Apple TV only offers pairing while **Settings → Remotes and Devices → Remote App and Devices** is open on it.
-- No INSTALL row: you are not the admin (friends see DOWNLOAD IPA only), no Apple TV is paired with the server yet, or the
-  app still shows Signing….
-- INSTALL says it didn't find the Apple TV: check that it is on, awake and on the same network as the server.
-- INSTALL says the Apple TV refused this server's pairing: pair it again in **Manage → Apple TVs → Pair Apple TV**.
-  This can happen when the server's hostname changes.
 - SideDrop says the UDID isn't one: check its form (see [Find the UDID](#find-the-udid)).
 - The Apple TV section is missing when there is no tvOS app, when no Apple TV is on (it is still waiting for Apple, or
   was turned off), or when this browser isn't the one that registered the Apple TV.

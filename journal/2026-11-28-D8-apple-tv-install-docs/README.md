@@ -7,10 +7,13 @@ Status: done. Docs only; no code changed.
 - docs/apple-tv.md, "Install apps" rewritten for F44b's Apps tab: INSTALL for a paired Apple TV (Manage → Apple TVs →
   Pair Apple TV first, admin only), and DOWNLOAD IPA with the pymobiledevice3 and devicectl commands typed by hand for an
   Apple TV the server can't reach. The COPY commands are gone from the text.
-- The other stale lines on the page were fixed too, because they contradicted the new section: "How it differs from
-  iPhone" (the server can install too), "Limits" (re-installs with INSTALL or from a computer), "What has been tried" and
-  "Not tried" (the NAS install step; INSTALL on the live page, Pair Apple TV on a real TV and a large app not tried), and
-  "When it doesn't work" (no INSTALL row, server doesn't find the TV, refused pairing).
+- Two stale lines were fixed, because they became false with the new section: "How it differs from iPhone" (the server
+  can install too) and "Limits" (re-installs with INSTALL or from a computer).
+- The refused-pairing line is in the install section ("Install from the server").
+- "What has been tried" and "When it doesn't work" were left as on main. They say nothing about INSTALL yet; the
+  additions (the NAS install step, the three "Not tried" items, and the troubleshooting rows) were filed as follow-up
+  D9 (after D8), not written here.
+- The install section now says finding the UDID still needs a computer (Linux, Windows or Mac).
 - Nothing else on the page changed.
 
 ## Earlier failures
