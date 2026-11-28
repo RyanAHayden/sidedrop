@@ -3,6 +3,7 @@ import base64, datetime, gzip, hashlib, hmac, json, os, plistlib, re, secrets, s
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote
+import shlex
 
 import jwt, requests
 from cryptography import x509
@@ -1279,7 +1280,10 @@ If they sent you an invite link, open it again: it signs you in with no password
     for a in apps:
         a["icon"] = (APPS / f".{a['name']}.icon").read_text().strip() if (APPS / f".{a['name']}.icon").exists() else ""
     ifizbox = [a for a in apps if IFIZBOX_ID in (a["id"], a["name"])]  # its own category, on top
-    apps = [a for a in apps if a not in third and a not in ifizbox]
+    tv_apps = [a for a in apps if is_tvos_ipa(SIGNED / f"{a['name']}.ipa")]  # F42: Apple TV apps never get the iPhone GET (itms-services)
+    third = [a for a in third if a not in tv_apps]
+    apps = [a for a in apps if a not in third and a not in ifizbox and a not in tv_apps]
+    my_tvs = my_apple_tvs() if tv_apps else []
     ifz = ifizbox[0] if ifizbox else None
     resp = make_response(page("""<style>
 .splash{display:flex;align-items:center;gap:14px;padding:2px 6px 4px} .splash img{width:76px;height:76px;flex:none;border-radius:15px;box-shadow:0 3px 6px rgba(0,0,0,.45)}
@@ -1468,6 +1472,20 @@ fieldset{border:0;margin:0;padding:0;min-width:0} fieldset:disabled{opacity:.55;
 {% elif enrolled %}<a class="get go" data-app="{{ ifz.name }}" aria-label="Install {{ ifz.title }}" href=#ifizbox onclick="return ifzGo(this)">INSTALL</a>
 {% else %}<a class=get aria-label="Register first" href=#apps onclick="return nudge()">🔒</a>{% endif %}</div></div>{% endif %}
 <h3 class=hdr>Apps</h3>{% if apps %}{{ install_list(apps) }}{% else %}<p class="c m">No apps yet.</p>{% endif %}
+{% if tv_apps %}{# F42: tvOS has no itms-services: the IPA is downloaded and installed from a computer paired with the Apple TV #}
+<style>.tvc{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 20px} .tvc+.tvc{border-top:1px dashed #d4d9df} .tvc>div{flex:1;min-width:0}
+.tvc small{display:block} .tvc code{display:block;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}</style>
+<h3 class=hdr id=tvapps>Apple TV</h3><div class=g>{% for a in tv_apps %}
+<div class=row>{{ ifz_icon(a) }}<div>{{ a.title }}<small>Version {{ a.short }}</small></div>{% if a.name in signing %}<span class="get sgn" aria-label="Signing {{ a.title }}">Signing…</span>
+{% else %}<a class="get blue" href="{{ tvdl(a.name) }}" download="{{ a.name }}.ipa" aria-label="Download {{ a.title }}">DOWNLOAD IPA</a>{% endif %}</div>
+{% for how, cmd in (("Linux, Windows or Mac (pymobiledevice3)", "pymobiledevice3 apps install --remotepairing " ~ shq(a.name ~ ".ipa")),
+ ("Mac with Xcode", "xcrun devicectl device install app --device " ~ tv_udid ~ " " ~ shq(a.name ~ ".ipa"))) %}
+<div class=tvc><div><small>{{ how }}</small><code>{{ cmd }}</code></div><button type=button class=get onclick="copyCmd(this)">COPY</button></div>{% endfor %}
+{% endfor %}</div>
+<p class=ftr>Download the IPA on a computer paired with your Apple TV, then run one of the commands in its folder.
+pymobiledevice3 pairs once with <code>pymobiledevice3 remote pair</code> while the Apple TV shows <b>Settings › Remotes and Devices › Remote App and Devices</b>.</p>
+<script>function copyCmd(b){let t=b.previousElementSibling.querySelector("code").textContent,ok=()=>{b.textContent="COPIED";setTimeout(()=>b.textContent="COPY",1500)};
+if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,()=>{});else{let r=document.createRange();r.selectNodeContents(b.previousElementSibling.querySelector("code"));getSelection().removeAllRanges();getSelection().addRange(r)}}</script>{% endif %}
 {% if third %}<h3 class=hdr>Third-party apps</h3>{{ install_list(third) }}<p class=ftr>Made by other people, mirrored from their sources.</p>{% endif %}
 {{ vfoot }}
 </section>
@@ -1689,7 +1707,7 @@ function firstRunGo(ok){let b=frNext;frNext=null;firstRun.hidden=true;if(!ok)ret
  if(b){if(b.dataset.arm)b.classList.add("go");b.click()}}  // an armed GET installs on click
 show();
 addEventListener("pageshow",()=>{document.querySelectorAll("input[name=name]").forEach(i=>i.oninput());theme();if(window.themeMarks)themeMarks()});  // themeMarks exists only once Settings > Theme was pushed
-</script>""", error=error, enrolled=enrolled, signing=signing, stamp=signed_stamp(), admin_on=admin_enabled(), waiting=waiting, open_setup=not enrolled and (waiting or request.args.get("go") == "setup"), just_enrolled=enrolled and bool(request.args.get("enrolled")) and request.cookies.get("device") != tok, apps=apps, ifz=ifz, third=third, n_sources=len(read_urls(IFIZBOX_SOURCES)),
+</script>""", error=error, enrolled=enrolled, signing=signing, stamp=signed_stamp(), admin_on=admin_enabled(), waiting=waiting, open_setup=not enrolled and (waiting or request.args.get("go") == "setup"), just_enrolled=enrolled and bool(request.args.get("enrolled")) and request.cookies.get("device") != tok, apps=apps, ifz=ifz, third=third, tv_apps=tv_apps if my_tvs else [], tv_udid=my_tvs[0] if len(my_tvs) == 1 else "<UDID>", tvdl=tv_download_url, shq=shlex.quote, n_sources=len(read_urls(IFIZBOX_SOURCES)),
         ifz_m=signed_url(f"/m/{ifz['name']}.plist") if ifz else "",
         manifest=lambda n: quote(signed_url(f"/m/{n}.plist"), safe=""),
         adl=lambda f: signed_url(f"/af/{f.relative_to(APP_FILES)}"),
@@ -3195,6 +3213,7 @@ def apple_tv_page():
                         if tok in invs:
                             invs[tok]["tv"] = {"udid": clean_udid(request.form["udid"]), "name": " ".join(request.form["name"].split())}
                             save_json(INVITES, invs)
+                remember_my_tv(clean_udid(request.form["udid"]))  # F42: the Apps tab's Apple TV section shows for this friend
                 return redirect(f"/apple-tv?done=tv-{done}")
     else:
         retry_tv_waiting()
@@ -3203,6 +3222,52 @@ def apple_tv_page():
     return page(MANAGE_CSS + APPLE_TV, back=MORE, title="Apple TV", csrf=csrf, action="/apple-tv", mine=(inv.get("tv") or {}).get("name"),
                 tv_err=err, tv_name=request.form.get("name", "") if err else default, tv_udid=request.form.get("udid", "") if err else "",
                 done=DONE.get(request.args.get("done", "")) if request.args.get("done", "").startswith("tv-") else None, err=None, certs=[])
+
+
+# --- F42: the Apps tab's Apple TV section. tvOS has no itms-services, so a tvOS app is a Download IPA button and the commands that
+# install it from a computer paired with the Apple TV (F37: pymobiledevice3 --remotepairing from Linux, or Xcode's devicectl on a Mac).
+# Only someone with an Apple TV in the tvOS profile sees it: the admin (any), an invite's guest (its one), a friend (the ones they registered).
+TV_OWNERS, tv_owners_lock = DATA / "tv-owners.json", threading.Lock()  # {iPhone udid: [Apple TV udid]}: who registered which Apple TV
+
+
+def remember_my_tv(udid):
+    """A friend registered this Apple TV on Settings > Apple TV: kept in the session, and under their iPhone (device cookie) so it lasts."""
+    if not udid:
+        return
+    session["tvs"] = sorted(set(session.get("tvs") or []) | {udid})
+    phone = token_udid(request.cookies.get("device", ""))
+    if phone:
+        with tv_owners_lock:
+            owners = load_json(TV_OWNERS)
+            owners[phone] = sorted(set(owners.get(phone, [])) | {udid})
+            save_json(TV_OWNERS, owners)
+
+
+def my_apple_tvs():
+    """The UDIDs of the Apple TVs this viewer has that tvOS apps are signed for (in the tvOS profile); empty: no Apple TV section."""
+    on = tv_profile_udids()
+    if is_admin():
+        return sorted(on)
+    mine = set(session.get("tvs") or [])
+    if is_guest():
+        mine.add(((load_invites().get((session.get("pv") or ["", ""])[1]) or {}).get("tv") or {}).get("udid"))
+    phone = token_udid(request.cookies.get("device", ""))
+    if phone:
+        mine |= set(load_json(TV_OWNERS).get(phone, []))
+    return sorted(mine & on)
+
+
+def tv_download_url(name):
+    return signed_url(f"/tv/{name}.ipa")
+
+
+@app.get("/tv/<path:name>.ipa")
+def tv_ipa(name):
+    """Download IPA for an Apple TV app: the signed IPA as a file to save (the link is signed, so curl and wget can use it)."""
+    check_sig()
+    if not is_tvos_ipa(SIGNED / f"{name}.ipa"):
+        abort(404)
+    return send_from_directory(SIGNED, f"{name}.ipa", mimetype="application/octet-stream", as_attachment=True)
 
 
 SIGNING = """{% for lvl, t in cert %}<div class="cw{{ ' bad' if lvl == 'error' }}"><p>{{ t }}</p></div>{% endfor %}

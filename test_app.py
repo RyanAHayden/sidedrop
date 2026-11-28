@@ -1845,4 +1845,29 @@ n = len(x_dev); r = xadd(xg, "f" * 40, url="/apple-tv", csrf=gcsrf); assert "You
 # the Apple TV slots: 100 a membership year, counted apart from the iPhones
 x_dev.extend({"id": f"T{i}", "attributes": {"udid": f"{i:040x}", "status": "DISABLED", "deviceClass": "APPLE_TV"}} for i in range(100 - len(X.tv_rows(x_dev))))
 n = len(x_dev); r = xadd(xboss, "9" * 40); assert "All 100 Apple TV slots are used" in r.data.decode() and len(x_dev) == n
+# F42: the Apps tab's Apple TV section: a tvOS app is Download IPA plus the commands that install it from a computer paired with
+# the Apple TV, never the iPhone GET (itms-services); only the admin, an invite's guest with its Apple TV, or a friend who
+# registered one sees it
+X.SIGNED.mkdir(exist_ok=True)
+for v_name, v_plat, v_title in (("Couch Game", "appletvos", "Couch Game"), ("PhoneApp", "iphoneos", "Phone App")):
+    with zipfile.ZipFile(X.SIGNED / f"{v_name}.ipa", "w") as z:
+        z.writestr(f"Payload/{v_name}.app/Info.plist", plistlib.dumps({"CFBundleIdentifier": "com.me.x", "CFBundleDisplayName": v_title,
+            "CFBundleShortVersionString": "2.1", "DTPlatformName": v_plat}))
+import html
+tv_dl = lambda h: html.unescape(re.search(r'href="https://x\.test(/tv/[^"]+)"', h).group(1))
+xn = X.app.test_client(); xn.get("/?password=friends-pass-f40"); h = xn.get("/").data.decode()  # a friend with no Apple TV
+assert "Phone App" in h and h.count('aria-label="Register first"') == 1 and "Couch Game" not in h and "id=tvapps" not in h and "devicectl" not in h
+for cl, udid in ((xf, TV_B), (xg, TV_C)):  # each friend's command names their own Apple TV
+    h = cl.get("/").data.decode()
+    assert "id=tvapps" in h and "DOWNLOAD IPA" in h and h.count('aria-label="Register first"') == 1  # the iPhone app's row only
+    assert "pymobiledevice3 apps install --remotepairing &#39;Couch Game.ipa&#39;" in h and "pymobiledevice3 remote pair" in h
+    assert f"xcrun devicectl device install app --device {udid} &#39;Couch Game.ipa&#39;" in h, udid
+    assert h.count("devicectl") == 1 and "PhoneApp.ipa" not in h
+h = xboss.get("/").data.decode(); assert "id=tvapps" in h and "--device &lt;UDID&gt; &#39;Couch Game.ipa&#39;" in h  # the admin: every Apple TV
+r = xn.get(tv_dl(h)); assert r.status_code == 200 and r.headers["Content-Disposition"].startswith("attachment") and r.data.startswith(b"PK")
+assert xn.get(tv_dl(h).split("?")[0]).status_code == 403  # the link is signed
+assert xn.get(tv_dl(h.replace("Couch%20Game.ipa", "PhoneApp.ipa"))).status_code in (403, 404)  # only an Apple TV app (and the signature names the file)
+assert xn.get(X.signed_url("/tv/PhoneApp.ipa").replace("https://x.test", "")).status_code == 404
+next(d for d in x_dev if d["attributes"]["udid"] == TV_B)["attributes"]["status"] = "DISABLED"; X.regen_profile()
+assert "id=tvapps" not in xf.get("/").data.decode()  # the friend's Apple TV turned off: no tvOS app is signed for it
 print("ok")
