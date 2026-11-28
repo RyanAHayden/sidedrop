@@ -40,8 +40,8 @@ The gate passed.
 
 ## Left as before, on purpose
 
-Each profile is still deleted at Apple before the new one is posted, as before F39. Apple refuses a second profile with the
-same name, so this order was kept. If the POST fails, Apple has no profile until the next try. The local file is replaced
+Each profile is still deleted at Apple before the new one is posted, as before F39. Apple probably refuses a second profile with
+the same name (not checked), so this order was kept. If the POST fails, Apple has no profile until the next try. The local file is replaced
 only after a successful POST, so the server keeps signing with the last good one. This holds for the tvOS file too.
 
 ## Tried that failed
