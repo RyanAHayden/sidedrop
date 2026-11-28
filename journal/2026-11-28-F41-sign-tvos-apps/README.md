@@ -44,4 +44,11 @@ none
 
 - No real tvOS IPA was signed with zsign and installed on an Apple TV. There is no Apple TV here, and zsign is stubbed in the tests.
 - Whether zsign's `--rm_watch` or other flags behave correctly for tvOS bundles.
-- SIGNER_VERSION was not bumped. iOS signing is unchanged, and tvOS apps never had a signed copy before.
+- An Apple TV app signed before F41 (with the iOS profile) keeps that copy while no Apple TV is registered: resign skips it
+  and does not delete the old copy. Not tested with a live server.
+
+## Review
+
+The spec review found two problems, both fixed: an Apple TV app already signed with the iOS profile would not be signed again
+until the tvOS profile changed, so SIGNER_VERSION is now 3 and every copy is signed again once; and the "Apple TV app" refusal
+was checked for iOS apps too, so it now applies only to tvOS apps.

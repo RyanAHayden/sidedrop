@@ -626,7 +626,7 @@ def sign_ipa(src, out):
     new_id = fit_bundle_id(old_id)
     profile = signing_profile(src)
     tvos = profile == TV_PROFILE
-    if not profile.exists():  # F41: a tvOS app with no Apple TV registered (Apple refuses a profile with none)
+    if tvos and not profile.exists():  # F41: a tvOS app with no Apple TV registered (Apple refuses a profile with none)
         raise SignFailed(f"Couldn't sign {src.stem}: it is an Apple TV app, and no Apple TV is registered")
     extra = {"ifizbox-identity.plist": ifizbox_identity(), "web/transfer.link": ifizbox_transfer().encode()} if old_id == IFIZBOX_ID else {}
     entitlements = app_entitlements(new_id or old_id, profile)
@@ -668,7 +668,7 @@ def sign_ipa(src, out):
 # B26: bump by hand whenever what sign_ipa puts in a signed copy changes (sign_ipa, app_entitlements, group_fix_plan,
 # retarget, zsign's flags): every signed copy made before is then signed again on the next resign, not only at the next
 # registration. The group fix dylib needs no bump: its hash is in the signer stamp too.
-SIGNER_VERSION = 2  # 2: isolate (every app gets the group fix)
+SIGNER_VERSION = 3  # 2: isolate (every app gets the group fix); 3: tvOS apps signed with the tvOS profile (F41)
 
 
 def signer_stamp():
