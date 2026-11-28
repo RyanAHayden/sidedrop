@@ -7,7 +7,7 @@ RUN echo "$ZSIGN_SHA256  /tmp/zsign.tgz" | sha256sum -c && tar xzf /tmp/zsign.tg
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY app.py tvpair.py icon.png *-sources.txt ./
+COPY app.py tvpair.py tvinstall.py icon.png *-sources.txt ./
 COPY static ./static
 # B23: the group fix zsign -l injects (built by native/groupfix/build.sh; no iOS toolchain in this image)
 COPY native/groupfix/sidedrop-groupfix.dylib ./native/groupfix/

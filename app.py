@@ -1474,19 +1474,31 @@ fieldset{border:0;margin:0;padding:0;min-width:0} fieldset:disabled{opacity:.55;
 <h3 class=hdr>Apps</h3>{% if apps %}{{ install_list(apps) }}{% else %}<p class="c m">No apps yet.</p>{% endif %}
 {% if tv_apps %}{# F42: tvOS has no itms-services: the IPA is downloaded and installed from a computer paired with the Apple TV #}
 <style>.tvc{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 20px} .tvc+.tvc{border-top:1px dashed #d4d9df} .tvc>div{flex:1;min-width:0}
-.tvc small{display:block} .tvc code{display:block;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}</style>
-<h3 class=hdr id=tvapps>Apple TV</h3><div class=g>{% for a in tv_apps %}
+.tvc small{display:block} .tvc small.err{color:#c22424}</style>
+{# F44b: the admin's Apple TVs paired with the server (Pair Apple TV) get an INSTALL row each: the server installs the signed IPA #}
+<h3 class=hdr id=tvapps>Apple TV</h3><div class=g{% if tv_paired %} id=tvi data-csrf="{{ tv_csrf }}"{% endif %}>{% for a in tv_apps %}
 <div class=row>{{ ifz_icon(a) }}<div>{{ a.title }}<small>Version {{ a.short }}</small></div>{% if a.name in signing %}<span class="get sgn" aria-label="Signing {{ a.title }}">Signing…</span>
 {% else %}<a class="get blue" href="{{ tvdl(a.name) }}" download="{{ a.name }}.ipa" aria-label="Download {{ a.title }}">DOWNLOAD IPA</a>{% endif %}</div>
-{% for how, cmd in (("Linux, Windows or Mac (pymobiledevice3)", "pymobiledevice3 apps install --remotepairing " ~ shq(a.name ~ ".ipa")),
- ("Mac with Xcode", "xcrun devicectl device install app --device " ~ tv_udid ~ " " ~ shq(a.name ~ ".ipa"))) %}
-<div class=tvc><div><small>{{ how }}</small><code>{{ cmd }}</code></div><button type=button class=get onclick="copyCmd(this)">COPY</button></div>{% endfor %}
+{% if a.name not in signing %}{% for t in tv_paired %}<div class=tvc data-app="{{ a.name }}" data-tv="{{ t.identifier }}"><div>{{ t.name }}<small></small></div>
+<button type=button class="get blue" data-go aria-label="Install {{ a.title }} on {{ t.name }}">INSTALL</button></div>{% endfor %}{% endif %}
 {% endfor %}</div>
-<p class=ftr>Download the IPA on a computer paired with your Apple TV, then run one of the commands in its folder.
-pymobiledevice3 pairs once with <code>pymobiledevice3 remote pair</code> while the Apple TV shows <b>Settings › Remotes and Devices › Remote App and Devices</b>.
-{% if tv_udid == "<UDID>" %}For Xcode, put the Apple TV's UDID in place of &lt;UDID&gt;: Xcode shows it as the Identifier in Window › Devices and Simulators.{% endif %}</p>
-<script>function copyCmd(b){let t=b.previousElementSibling.querySelector("code").textContent,ok=()=>{b.textContent="COPIED";setTimeout(()=>b.textContent="COPY",1500)};
-if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,()=>{});else{let r=document.createRange();r.selectNodeContents(b.previousElementSibling.querySelector("code"));getSelection().removeAllRanges();getSelection().addRange(r)}}</script>{% endif %}
+{% if tv_paired %}<p class=ftr>INSTALL sends the app from the server to an Apple TV paired with it. For an Apple TV the server can't reach, like a friend's
+in another house, use DOWNLOAD IPA and install it from a computer paired with that Apple TV.</p>
+<script>(function(){let box=document.getElementById("tvi"),timer=0,steps=["finding","connecting","sending","installing"];
+function text(s){return s.state=="finding"?"Finding "+s.tv+"…":s.state=="connecting"?"Connecting to "+s.tv+"…":s.state=="sending"?"Sending the app to "+s.tv+"…":
+ s.state=="installing"?"Installing…"+(s.percent!=null?" "+s.percent+"%":""):s.state=="installed"?"Installed.":s.error||"The install didn't finish."}
+function show(d){clearTimeout(timer);let busy=false;
+ box.querySelectorAll("[data-tv]").forEach(r=>{let s=d.installs[r.dataset.tv],st=r.querySelector("small"),mine=s&&s.app==r.dataset.app,run=s&&steps.includes(s.state);
+  st.textContent=mine?text(s):"";st.className=mine&&s.state=="failed"?"err":"";r.querySelector("button").disabled=!!run;if(run)busy=true});
+ if(busy)timer=setTimeout(poll,1000)}
+function poll(){fetch("/tv-install/state.json",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(show).catch(()=>{timer=setTimeout(poll,2000)})}
+box.addEventListener("click",e=>{let b=e.target.closest("button[data-go]");if(!b)return;let r=b.closest("[data-tv]"),f=new FormData();b.disabled=true;
+ f.append("csrf",box.dataset.csrf);f.append("app",r.dataset.app);f.append("tv",r.dataset.tv);
+ fetch("/tv-install",{method:"POST",body:f,credentials:"same-origin"}).then(r=>r.json()).then(d=>{if(!d.error)return show(d);let st=r.querySelector("small");st.textContent=d.error;st.className="err";b.disabled=false})
+ .catch(()=>{b.disabled=false})});
+poll()})()</script>
+{% else %}<p class=ftr>Download the IPA on a computer paired with your Apple TV, and install it from there (pymobiledevice3 or Xcode).
+{% if is_admin %}Pair an Apple TV with the server in Manage › Apple TVs to install from here instead.{% endif %}</p>{% endif %}{% endif %}
 {% if third %}<h3 class=hdr>Third-party apps</h3>{{ install_list(third) }}<p class=ftr>Made by other people, mirrored from their sources.</p>{% endif %}
 {{ vfoot }}
 </section>
@@ -1708,7 +1720,8 @@ function firstRunGo(ok){let b=frNext;frNext=null;firstRun.hidden=true;if(!ok)ret
  if(b){if(b.dataset.arm)b.classList.add("go");b.click()}}  // an armed GET installs on click
 show();
 addEventListener("pageshow",()=>{document.querySelectorAll("input[name=name]").forEach(i=>i.oninput());theme();if(window.themeMarks)themeMarks()});  // themeMarks exists only once Settings > Theme was pushed
-</script>""", error=error, enrolled=enrolled, signing=signing, stamp=signed_stamp(), admin_on=admin_enabled(), waiting=waiting, open_setup=not enrolled and (waiting or request.args.get("go") == "setup"), just_enrolled=enrolled and bool(request.args.get("enrolled")) and request.cookies.get("device") != tok, apps=apps, ifz=ifz, third=third, tv_apps=tv_apps if my_tvs else [], tv_udid=my_tvs[0] if len(my_tvs) == 1 else "<UDID>", tvdl=tv_download_url, shq=shlex.quote, n_sources=len(read_urls(IFIZBOX_SOURCES)),
+</script>""", error=error, enrolled=enrolled, signing=signing, stamp=signed_stamp(), admin_on=admin_enabled(), waiting=waiting, open_setup=not enrolled and (waiting or request.args.get("go") == "setup"), just_enrolled=enrolled and bool(request.args.get("enrolled")) and request.cookies.get("device") != tok, apps=apps, ifz=ifz, third=third, tv_apps=tv_apps if my_tvs else [], tvdl=tv_download_url, tv_paired=tvpair.paired(DATA) if tv_apps and my_tvs and is_admin() else [],
+        tv_csrf=session.get("csrf", "") if is_admin() else "", n_sources=len(read_urls(IFIZBOX_SOURCES)),
         ifz_m=signed_url(f"/m/{ifz['name']}.plist") if ifz else "",
         manifest=lambda n: quote(signed_url(f"/m/{n}.plist"), safe=""),
         adl=lambda f: signed_url(f"/af/{f.relative_to(APP_FILES)}"),
@@ -3305,6 +3318,31 @@ def admin_pair_tv_pin():
         return {"state": "pin", "name": tvpair.state()["name"], "error": None} if tvpair.state()["state"] == "pin" else tvpair.state()
     tvpair.send_pin(pin)
     return tvpair.state()
+
+
+# --- F44b: the Apps tab's INSTALL on an Apple TV paired with the server: the server installs the signed IPA itself (tvinstall.py,
+# a child process per install that finds the Apple TV the way Pair Apple TV does). The admin's only, as pairing is.
+import tvinstall
+
+
+@app.post("/tv-install")
+def tv_install_start():
+    """Starts installing a signed Apple TV app (form app: its name) on a paired Apple TV (form tv: its identifier)."""
+    admin_check()
+    name, tv_id = request.form.get("app", ""), request.form.get("tv", "")
+    ipa = SIGNED / f"{name}.ipa"
+    tv = next((t for t in tvpair.paired(DATA) if t["identifier"] == tv_id), None)
+    if not name or "/" in name or name.startswith(".") or not is_tvos_ipa(ipa) or not tv:
+        return {"installs": tvinstall.states(), "error": "That app or Apple TV isn't here any more. Reload the page."}, 404
+    tvinstall.start(DATA, tv, name, ipa)
+    return {"installs": tvinstall.states(), "error": None}
+
+
+@app.get("/tv-install/state.json")
+def tv_install_state():
+    if not is_admin():
+        abort(403)
+    return {"installs": tvinstall.states(), "error": None}
 
 
 APPLE_TV = """{% if mine %}<div class=g><div class="row kvr"><div>Your Apple TV</div><span class=val>{{ mine }}</span></div></div>
