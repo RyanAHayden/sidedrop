@@ -11,11 +11,11 @@ Screenshot: [tv-running.png](tv-running.png), the test app running on the Apple 
 | Step | Result |
 |---|---|
 | Pairing | From omarchy-desktop: `pymobiledevice3 remote pair`, with the TV on Settings > Remotes and Devices > Remote App and Devices. A person at the TV types the PIN. The pairing record is in `~/.local/share/pymobiledevice3`. `pymobiledevice3 remote browse` then shows the TV over wifi (192.168.0.20). |
-| UDID | `pymobiledevice3 remote rsd-info --remotepairing`: UniqueDeviceID (an old-style UDID, 40 hex digits), DeviceClass AppleTV, ProductType AppleTV11,1, tvOS 26.5. The earlier guess AppleTV14,1 was wrong. |
+| UDID | `pymobiledevice3 remote rsd-info --remotepairing`: UniqueDeviceID (an old-style UDID, 40 hex digits, read off the device itself: this A12 Apple TV does not use the 8-16 form A12 iPhones have, so code must take both forms), DeviceClass AppleTV, ProductType AppleTV11,1, tvOS 26.5. The earlier guess AppleTV14,1 was wrong. |
 | POST /devices | name "r/office/tv", platform IOS, that UDID: 201, deviceClass APPLE_TV, model "Apple TV 4K (2nd generation)", PROCESSING. This confirms that Apple registers an Apple TV as platform IOS with deviceClass APPLE_TV. |
 | POST /profiles TVOS_APP_ADHOC | "sidedrop tvos spike F37", App ID com.ryha.sideload (24JGRF453L), cert W8YLH6X2D2, that device: 201, ACTIVE, expires 2027-10-29 (the cert's expiry). The API's platform field says IOS. The profile's own plist says Platform [tvOS], application-identifier S8NFX3A2LT.com.ryha.sideload. |
 | POST /profiles IOS_APP_ADHOC | "sidedrop ios spike F37" with the Apple TV plus one iPhone: 409 "Invalid deviceClass for profile type." Apple refuses an iOS profile that holds an Apple TV. |
-| zsign v1.1.2 | `HelloTV.ipa` signed with `cert.p12` and the tvOS profile. The bundle id com.ryha.sideload.tvspike is kept. The profile's app ID is the explicit com.ryha.sideload, as sidedrop's iPhone signing does. |
+| zsign v1.1.2 | `HelloTV.ipa` signed with `cert.p12` and the tvOS profile (its `profileContent` from the POST answer, base64-decoded to a .mobileprovision), written as `HelloTV-tv.ipa`, the file installed below. The bundle id com.ryha.sideload.tvspike is kept; zsign writes the profile's entitlements into the signature, so the app's application-identifier is S8NFX3A2LT.com.ryha.sideload (the explicit App ID), as sidedrop's iPhone signing does. tvOS accepted that mismatch (ProfileValidated true below). |
 | Install, no Mac | `pymobiledevice3 apps install --remotepairing HelloTV-tv.ipa`. No root, no sudo; it builds its own userspace tunnel. Upload, then VerifyingApplication through InstallComplete, "Installation succeed" in about 5 s. |
 | Verify | `pymobiledevice3 apps query --remotepairing com.ryha.sideload.tvspike`: ProfileValidated true, SignerIdentity Apple Distribution (S8NFX3A2LT). |
 | Launch | `pymobiledevice3 developer dvt launch --remotepairing com.ryha.sideload.tvspike`: "Process launched with pid 10193". The screenshot shows "SideDrop tvOS spike" on screen. tvOS accepts a zsign-signed ad hoc app at run time. `dvt launch` and `dvt screenshot` worked without mounting a developer disk image by hand. |
@@ -63,7 +63,7 @@ Zsign does not check the platform: it signed the tvOS Mach-O like an iOS one. Th
 - API calls with `asc.py`, one call each: `uv run -q --no-project --with 'pyjwt[crypto]' --with requests python asc.py METHOD PATH [k=v…] [@body.json]`. It prints the status and the JSON.
 - Profile test named "sidedrop tvos spike F37", so the live "sidedrop adhoc" profile was not touched.
 - tvOS build on the MacBook (`ssh mba`, Xcode 26.3, tvOS 26.2 SDK) with swiftc alone, no Xcode project: `xcrun -sdk appletvos swiftc -parse-as-library -target arm64-apple-tvos17.0 -O main.swift -o Payload/HelloTV.app/HelloTV`. Info.plist from `hello/`: bundle `com.ryha.sideload.tvspike`, DTPlatformName appletvos, UIDeviceFamily 3. Zipped as `HelloTV.ipa`.
-- Signing on Linux with zsign v1.1.2 (static musl build, the same version and sha256 as the Dockerfile), using `cert.p12` and `~/sync/default/signing/adhoc.mobileprovision`.
+- Signing on Linux with zsign v1.1.2 (static musl build, the same version and sha256 as the Dockerfile), using `cert.p12`: first with the iOS profile `~/sync/default/signing/adhoc.mobileprovision` (before pairing, to test zsign alone), then with the tvOS profile, giving `HelloTV-tv.ipa`.
 - Placeholder device: registered, then PATCHed to DISABLED (device id XZ59NA9M76). Apple never deletes devices, so it stays in the account, holds one of the 100 iPod-class slots until the membership year renews, and shows as an off row in Manage > iPhones. It was ENABLED for about 2 minutes, while the live server's `regen_profile` (all ENABLED IOS devices) could have picked it up. That is harmless for an iOS profile, since IPOD is valid there.
 
 ## Tried that failed
@@ -74,8 +74,8 @@ Zsign does not check the platform: it signed the tvOS Mach-O like an iOS one. Th
 
 ## Files
 
-- `asc.py`: the one-call App Store Connect helper used above. Not changed.
-- `hello/main.swift`, `hello/Info.plist`: the tvOS test app source and plist. Not changed.
+- `asc.py`: the one-call App Store Connect helper used above.
+- `hello/main.swift`, `hello/Info.plist`: the tvOS test app source and plist.
 - `tv-running.png`: the test app running on the Apple TV (`pymobiledevice3 developer dvt screenshot`).
 
 ## Not verified
