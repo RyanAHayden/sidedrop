@@ -70,8 +70,26 @@ pymobiledevice3's `apps install --remotepairing` browses _remotepairing._tcp wit
 ## Not verified
 
 - Pairing a real Apple TV from the page. No person was at the TV, and the TV has to be on Remote App and Devices with someone reading the PIN. The follow-up task (T2) does it after the live app switches to host networking.
-- The live TrueNAS app with host networking. It was not switched (see above).
+- The live TrueNAS app with host networking. It was switched and checked by T2 (see the T2 section below).
 - That the TV answers a legacy-unicast query for _remotepairing-manual-pairing._tcp while on the pairing screen. It was tested only for _remotepairing._tcp, which the same mDNSResponder answers. The manual-pairing service shows only on that screen.
 - The wrong-PIN message: failure() takes a wrong PIN from pymobiledevice3's AssertionError in verify_server_proof (read in its source, 11.61.1 and 11.66.1); only the fake child was run.
 - That real pymobiledevice3, run as tvpair's child, writes its record under data/pymobiledevice3 (from its source: XDG_DATA_HOME when ~/.pymobiledevice3 doesn't exist; HOME is the data folder too). Only the fake child was run.
 - tvOS versions other than 26.5, and other Apple TV models.
+
+## T2: live NAS switch (2026-11-28)
+
+- Waited for the NAS's pull-deploy cron (deploy.sh, every 5 minutes) to build F44a (f449631); the image's CMD then took PORT. The old config still worked with it (ports 30095:8080, PORT defaulting to 8080).
+- Then changed the TrueNAS custom app with `midclt call -j app.update sidedrop` to: network_mode host, environment PORT=30095, no ports; env_file /mnt/SSD/sidedrop/.env, image sidedrop:latest, pull_policy never, restart unless-stopped and both volumes (/mnt/SSD/sidedrop/data:/data, the NPM certs at /tls:ro) kept as they were.
+- To roll back: app.update with the old config:
+
+```json
+{"services": {"sidedrop": {"env_file": "/mnt/SSD/sidedrop/.env", "image": "sidedrop:latest", "ports": ["30095:8080"], "pull_policy": "never", "restart": "unless-stopped", "volumes": ["/mnt/SSD/sidedrop/data:/data", "/mnt/.ix-apps/app_mounts/nginx-proxy-manager/certs:/tls:ro"]}}}
+```
+
+- Checked after the switch:
+  - container running with HostConfig NetworkMode host and PORT=30095;
+  - http://192.168.0.3:30095/ answers 200;
+  - https://apps.hayde.in/ answers 200 through nginx-proxy-manager (from this desktop and from the NAS);
+  - admin login through the proxy, then /admin/apple-tvs/pair answers 200, find.json answers {"error":null,"tvs":[]} in 3 s (no TV on the pairing screen), state.json {"state":"none"}.
+- From inside the live container, the same legacy-unicast query for _remotepairing._tcp got answers from the office TV (192.168.0.20) and 192.168.0.194, so the live app reaches the LAN's mDNS.
+- Pairing the office TV from the page needs a person at the TV (Remote App and Devices screen, read the PIN); asked for it through the run's Needs you. Result: pending (to be filled in below when the person answers).
