@@ -1483,7 +1483,8 @@ fieldset{border:0;margin:0;padding:0;min-width:0} fieldset:disabled{opacity:.55;
 <div class=tvc><div><small>{{ how }}</small><code>{{ cmd }}</code></div><button type=button class=get onclick="copyCmd(this)">COPY</button></div>{% endfor %}
 {% endfor %}</div>
 <p class=ftr>Download the IPA on a computer paired with your Apple TV, then run one of the commands in its folder.
-pymobiledevice3 pairs once with <code>pymobiledevice3 remote pair</code> while the Apple TV shows <b>Settings › Remotes and Devices › Remote App and Devices</b>.</p>
+pymobiledevice3 pairs once with <code>pymobiledevice3 remote pair</code> while the Apple TV shows <b>Settings › Remotes and Devices › Remote App and Devices</b>.
+{% if tv_udid == "<UDID>" %}For Xcode, put the Apple TV's UDID in place of &lt;UDID&gt;: Xcode shows it as the Identifier in Window › Devices and Simulators.{% endif %}</p>
 <script>function copyCmd(b){let t=b.previousElementSibling.querySelector("code").textContent,ok=()=>{b.textContent="COPIED";setTimeout(()=>b.textContent="COPY",1500)};
 if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,()=>{});else{let r=document.createRange();r.selectNodeContents(b.previousElementSibling.querySelector("code"));getSelection().removeAllRanges();getSelection().addRange(r)}}</script>{% endif %}
 {% if third %}<h3 class=hdr>Third-party apps</h3>{{ install_list(third) }}<p class=ftr>Made by other people, mirrored from their sources.</p>{% endif %}

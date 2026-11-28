@@ -1863,7 +1863,7 @@ for cl, udid in ((xf, TV_B), (xg, TV_C)):  # each friend's command names their o
     assert "pymobiledevice3 apps install --remotepairing &#39;Couch Game.ipa&#39;" in h and "pymobiledevice3 remote pair" in h
     assert f"xcrun devicectl device install app --device {udid} &#39;Couch Game.ipa&#39;" in h, udid
     assert h.count("devicectl") == 1 and "PhoneApp.ipa" not in h
-h = xboss.get("/").data.decode(); assert "id=tvapps" in h and "--device &lt;UDID&gt; &#39;Couch Game.ipa&#39;" in h  # the admin: every Apple TV
+h = xboss.get("/").data.decode(); assert "id=tvapps" in h and "--device &lt;UDID&gt; &#39;Couch Game.ipa&#39;" in h and "in place of &lt;UDID&gt;" in h  # the admin: every Apple TV
 r = xn.get(tv_dl(h)); assert r.status_code == 200 and r.headers["Content-Disposition"].startswith("attachment") and r.data.startswith(b"PK")
 assert xn.get(tv_dl(h).split("?")[0]).status_code == 403  # the link is signed
 assert xn.get(tv_dl(h.replace("Couch%20Game.ipa", "PhoneApp.ipa"))).status_code in (403, 404)  # only an Apple TV app (and the signature names the file)

@@ -24,7 +24,8 @@ the commands.
     Signing… while the app signs) and two commands, each with a COPY button: the pymobiledevice3 one and the devicectl one.
 - The file name in the commands is shell-quoted with shlex.quote.
 - The devicectl --device is the viewer's Apple TV UDID when they have exactly one, else <UDID>.
-- A footer says to download on a computer paired with the Apple TV, and how to pair pymobiledevice3 once.
+- A footer says to download on a computer paired with the Apple TV, and how to pair pymobiledevice3 once. With
+  <UDID> in the command (the admin, or several Apple TVs), it also says where Xcode shows the UDID (spec review fix).
 - my_apple_tvs() decides who sees the section:
   - admin: all Apple TVs in the tvOS profile;
   - invite guest: the Apple TV on the invite;
@@ -51,5 +52,8 @@ lock ("Register first"), so the test now counts that instead.
   checked only through the rendered HTML in the tests. navigator.clipboard needs HTTPS; on plain HTTP the button selects
   the command instead.
 - The commands were not run against a real Apple TV in this task. They are the ones F37 ran.
+- With more than one Apple TV paired to the computer, which one `pymobiledevice3 apps install --remotepairing` picks was
+  not checked (F37 had one Apple TV). The command names no device.
+- Each Apps page load opens every signed IPA's zip to read DTPlatformName. That is fine for a few dozen apps; it was not timed.
 - A friend who signed in with the shared password, registered an Apple TV with no registered iPhone, and then lost the
   session cookie no longer sees the section. Only the session and the iPhone UDID remember it.
