@@ -296,9 +296,26 @@ def pair_child(identifier, address, port):
                 await service.connect(autopair=True)
             except RemotePairingCompletedError:  # the Apple TV closes the connection once paired; the record is saved
                 pass
+        return service
 
-    asyncio.run(run())
+    service = asyncio.run(run())
+    keep_host_identifier(service.pair_record_path, service.identifier)
     print("PAIRED", flush=True)
+
+
+def keep_host_identifier(record, host_id):
+    """pymobiledevice3 names this host by a uuid3 of its hostname at pair-verify unless the record has host_identifier, and its
+    manual pairing doesn't store one: write the id the Apple TV paired with, so a new container hostname is still recognised."""
+    import plistlib
+    record = Path(record)
+    d = plistlib.loads(record.read_bytes())
+    if d.get("host_identifier"):
+        return d["host_identifier"]
+    d["host_identifier"] = host_id
+    tmp = record.with_suffix(".tmp")
+    tmp.write_bytes(plistlib.dumps(d))
+    tmp.replace(record)
+    return host_id
 
 
 if __name__ == "__main__":

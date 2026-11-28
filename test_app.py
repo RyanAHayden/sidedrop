@@ -1959,13 +1959,15 @@ assert T.pairable(p_recs) == [{"name": "r/office/tv", "identifier": "PAIR-ID-1",
 assert T.pairable(p_recs[:1]) == [] and T.missing_questions(p_recs[:1]) == [(P_INST, T.SRV), (P_INST, T.TXT)]
 assert T.missing_questions(p_recs[:3]) == [(P_HOST, T.A)] and T.dns_records(p_ans[:40]) == [] and T.dns_records(b"\0" * 12) == []
 q = T.dns_query([(T.SERVICE, T.PTR)]); assert q[2:12] == bytes([0, 0, 0, 1, 0, 0, 0, 0, 0, 0]) and q.endswith(p_name(T.SERVICE) + b"\0\x0c\0\x01")
-P_FAKE = """import os, sys
+P_FAKE = """import os, plistlib, sys
 from pathlib import Path
+sys.path.insert(0, %r); import tvpair
 print("PIN?", flush=True)
 if sys.stdin.readline().strip() != "4711":
     print("AssertionError: verify_server_proof", flush=True); sys.exit(1)
 d = Path(os.environ["XDG_DATA_HOME"]) / "pymobiledevice3"; d.mkdir(exist_ok=True)
-(d / ("remote_" + sys.argv[1] + ".plist")).write_text(sys.argv[2] + ":" + sys.argv[3]); print("PAIRED", flush=True)"""
+r = d / ("remote_" + sys.argv[1] + ".plist"); r.write_bytes(plistlib.dumps({"private_key": b"k", "addr": sys.argv[2] + ":" + sys.argv[3]}))
+tvpair.keep_host_identifier(r, "HOST-AT-PAIRING"); print("PAIRED", flush=True)""" % str(Path(T.__file__).resolve().parent)
 T.child_cmd = lambda i, a, p: [sys.executable, "-c", P_FAKE, i, a, str(p)]
 T.find_pairable = lambda timeout=3.0: [{"name": "r/office/tv", "identifier": "PAIR-ID-1", "address": "192.168.0.20", "port": 49153}]
 for u in ("/admin/apple-tvs/pair/find.json", "/admin/apple-tvs/pair/state.json"):
@@ -1993,7 +1995,11 @@ assert "didn't take that PIN" in p_wait("failed")["error"] and not (X.DATA / "tv
 xboss.post("/admin/apple-tvs/pair/start", data={"csrf": xcsrf, "identifier": "PAIR-ID-1"}); p_wait("pin")
 assert xboss.post("/admin/apple-tvs/pair/pin", data={"csrf": xcsrf, "pin": " 4711 "}).get_json()["state"] in ("pairing", "paired")
 assert p_wait("paired")["name"] == "r/office/tv"
-assert (X.DATA / "pymobiledevice3" / "remote_PAIR-ID-1.plist").read_text() == "192.168.0.20:49153"  # the record is in the data folder
+p_rec = X.DATA / "pymobiledevice3" / "remote_PAIR-ID-1.plist"  # the record is in the data folder
+assert plistlib.loads(p_rec.read_bytes()) == {"private_key": b"k", "addr": "192.168.0.20:49153", "host_identifier": "HOST-AT-PAIRING"}
+# B33: the host id the TV paired with stays in the record, so a new container hostname still passes pair-verify; one already there wins
+assert T.keep_host_identifier(p_rec, "OTHER-HOST") == "HOST-AT-PAIRING" and plistlib.loads(p_rec.read_bytes())["host_identifier"] == "HOST-AT-PAIRING"
+assert not p_rec.with_suffix(".tmp").exists()
 assert [t["name"] for t in T.paired(X.DATA)] == ["r/office/tv"]
 h = xboss.get("/admin/apple-tvs/pair").data.decode(); assert "r/office/tv" in h and "192.168.0.20" in h and "No Apple TVs paired" not in h
 assert "Pair Apple TV</div><span class=val>1 paired<" in xboss.get("/admin/apple-tvs").data.decode()
