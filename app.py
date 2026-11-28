@@ -2714,8 +2714,25 @@ def cached_devices():
     return d.get("data"), d.get("at")
 
 
+ASC_BASE = "https://api.appstoreconnect.apple.com/v1"
+
+
+def asc_all(path, params):
+    """B32: every page of an App Store Connect list: Apple gives at most `limit` (200) a page and the next page's URL in
+    links.next, which already carries the query (cursor, limit, filters)."""
+    page = asc("GET", path, params=params)
+    out = list(page.get("data") or [])
+    for _ in range(100):  # 20,000 rows: far past any account's devices; a guard against a next link that never ends
+        nxt = (page.get("links") or {}).get("next")
+        if not nxt or not nxt.startswith(ASC_BASE + "/"):
+            break
+        page = asc("GET", nxt[len(ASC_BASE):])
+        out += page.get("data") or []
+    return out
+
+
 def fetch_devices():
-    listed = asc("GET", "/devices", params={"filter[platform]": "IOS", "limit": 200})["data"]
+    listed = asc_all("/devices", {"filter[platform]": "IOS", "limit": 200})
     with devices_lock:
         save_json(DEVICES, {"at": time.time(), "data": listed})
     return listed

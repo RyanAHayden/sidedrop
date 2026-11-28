@@ -1870,4 +1870,20 @@ assert xn.get(tv_dl(h.replace("Couch%20Game.ipa", "PhoneApp.ipa"))).status_code 
 assert xn.get(X.signed_url("/tv/PhoneApp.ipa").replace("https://x.test", "")).status_code == 404
 next(d for d in x_dev if d["attributes"]["udid"] == TV_B)["attributes"]["status"] = "DISABLED"; X.regen_profile()
 assert "id=tvapps" not in xf.get("/").data.decode()  # the friend's Apple TV turned off: no tvOS app is signed for it
+# B32: Apple lists at most 200 devices a page and names the next page in links.next: fetch_devices follows it, so an account
+# with more than 200 (iPhones, Apple TVs, turned-off ones) gets them all and the Apple TV slot check counts every one
+y_dev = [{"id": f"Y{i}", "attributes": {"udid": f"{i:040x}", "status": "DISABLED", "deviceClass": "APPLE_TV" if i % 2 else "IPHONE"}} for i in range(250)]
+y_calls = []
+def y_asc(m, path, **kw):
+    y_calls.append((m, path, kw))
+    if (m, path) == ("GET", "/devices"):
+        assert kw["params"] == {"filter[platform]": "IOS", "limit": 200}
+        return {"data": y_dev[:200], "links": {"self": X.ASC_BASE + "/devices", "next": X.ASC_BASE + "/devices?cursor=Mg.AMg&limit=200&filter%5Bplatform%5D=IOS"}}
+    if (m, path) == ("GET", "/devices?cursor=Mg.AMg&limit=200&filter%5Bplatform%5D=IOS"):
+        assert "params" not in kw  # the next link already carries the query
+        return {"data": y_dev[200:], "links": {"self": X.ASC_BASE + path}}
+    raise AssertionError((m, path))
+X.asc = y_asc
+assert [d["id"] for d in X.fetch_devices()] == [d["id"] for d in y_dev] and len(y_calls) == 2
+assert len(X.cached_devices()[0]) == 250 and len(X.tv_rows(X.cached_devices()[0])) == 125
 print("ok")
