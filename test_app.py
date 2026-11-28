@@ -698,7 +698,7 @@ t0 = time.monotonic(); html = c.get("/admin").data.decode()
 assert time.monotonic() - t0 < 1, "Manage waited on Apple"
 for p in ("iphones", "signing", "passwords", "invites", "files", "sources", "ifizbox"):
     assert f"href=/admin/{p} data-push" in html, p
-assert html.count("<img class=rico src=\"data:image/svg+xml,%3Csvg") == 9 and "Files for Friends" in html and "App Sources" in html
+assert html.count("<img class=rico src=\"data:image/svg+xml,%3Csvg") == 10 and "Files for Friends" in html and "App Sources" in html
 # F26 Manage: Friends (iPhones N of 100, Invite Friends, Passwords), Signing (Certificate, Profile), Apps (App Sources, Files for Friends,
 # iFizBox), each with its footer; the rows push the same pages as before
 assert re.findall(r"<h3 class=hdr>(\w+)</h3>", html) == ["Friends", "Signing", "Apps"] and re.findall(r'class="g mg2" id=(m\w+)>', html) == ["mFriends", "mSigning", "mApps"]
@@ -706,9 +706,10 @@ grp = lambda g: html[html.index(f"id={g}>"):].split("<p class=ftr>")[0]
 assert re.findall(r"<div>(\w[\w ]*)", grp("mFriends")) == ["iPhones", "Apple TVs", "Invite Friends", "Passwords"] and "<div>iPhones</div><span class=val>1 of 100</span>" in grp("mFriends")
 assert re.findall(r"<div>(\w[\w ]*)", grp("mSigning")) == ["Certificate", "Profile"] and "<small>Ad Hoc" in grp("mSigning") and "capabilit" in grp("mSigning")
 assert "<span class=val>1 iPhone</span>" in grp("mSigning") and grp("mSigning").count("href=/admin/signing data-push") == 2
-assert re.findall(r"<div>(\w[\w ]*)", grp("mApps")) == ["App Sources", "Files for Friends", "iFizBox"] and "<span class=val>0</span>" in grp("mApps")
+assert re.findall(r"<div>(\w[\w ]*)", grp("mApps")) == ["App Sources", "Your IPAs", "Files for Friends", "iFizBox"] and "<span class=val>0</span>" in grp("mApps")
+assert "<div>Your IPAs</div><span class=val>1</span>" in grp("mApps")  # F43: Demo.ipa, dropped in apps/ with no source marker
 for ftr in ("Who can sign in, and the links that let a friend register one iPhone.", "Made again by itself when an iPhone registers. Apps keep their own bundle IDs and notifications.",
-            "The apps on the Apps tab come from these sources, signed for every registered iPhone."):
+            "The apps on the Apps tab come from these sources and your IPAs, signed for every registered iPhone and Apple TV."):
     assert f"<p class=ftr>{ftr}</p>" in html, ftr
 st = (h := c.get("/").data.decode())[h.index("id=t-settings"):]; st = st[:st.index("</section>")]  # the admin's Settings: the Manage row, second
 assert re.findall(r'<div class="g[^"]*" id=(s\w+)>', st) == ["sThis", "sManage", "sTheme", "sHome", "sHelp"]
@@ -1870,6 +1871,59 @@ assert xn.get(tv_dl(h.replace("Couch%20Game.ipa", "PhoneApp.ipa"))).status_code 
 assert xn.get(X.signed_url("/tv/PhoneApp.ipa").replace("https://x.test", "")).status_code == 404
 next(d for d in x_dev if d["attributes"]["udid"] == TV_B)["attributes"]["status"] = "DISABLED"; X.regen_profile()
 assert "id=tvapps" not in xf.get("/").data.decode()  # the friend's Apple TV turned off: no tvOS app is signed for it
+# F43: Manage > Your IPAs uploads the admin's own IPAs into apps/ (the Files page's background upload, json=1), lists them with
+# Delete and signs them at once: an iOS one with the iPhones' profile, a tvOS one (DTPlatformName appletvos) with the Apple
+# TVs', each in its own section of the Apps tab; Delete takes the IPA and its signed copy; a non-IPA or a source's name is refused
+x_ents = {"application-identifier": "TEAM.com.me.app", "com.apple.developer.team-identifier": "TEAM", "keychain-access-groups": ["TEAM.*"], "get-task-allow": False}
+X.PROFILE.write_bytes(plistlib.dumps({"ProvisionedDevices": ["I-1"], "Entitlements": x_ents}))
+X.TV_PROFILE.write_bytes(plistlib.dumps(dict(plistlib.loads(X.TV_PROFILE.read_bytes()), Entitlements=x_ents)))
+z_signs, z_run = [], X.subprocess.run
+def z_copy(cmd, **kw):
+    z_signs.append((Path(cmd[cmd.index("-o") + 1]).name, Path(cmd[cmd.index("-m") + 1])))
+    Path(cmd[cmd.index("-o") + 1]).write_bytes(Path(cmd[-1]).read_bytes())
+X.subprocess.run = z_copy
+def z_ipa(title, plat):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr(f"Payload/{title}.app/Info.plist", plistlib.dumps({"CFBundleIdentifier": f"com.me.{title.lower()}", "CFBundleDisplayName": title,
+            "CFBundleShortVersionString": "1.0", "DTPlatformName": plat}))
+    return io.BytesIO(b.getvalue())
+mp = xboss.get("/admin/apps").data.decode()
+assert "No IPAs uploaded yet." in mp and 'x.open("POST","/admin/apps")' in mp and 'accept=".ipa"' in mp and "Choose IPAs" in mp
+assert "<div>Your IPAs</div><span class=val>0</span>" in xboss.get("/admin").data.decode()
+zup = lambda f, name: xboss.post("/admin/apps", data={"csrf": xcsrf, "json": "1", "files": [(f, name)]}, content_type="multipart/form-data")
+for z_title, z_plat in (("Lamp", "iphoneos"), ("Sofa", "appletvos")):
+    r = zup(z_ipa(z_title, z_plat), f"{z_title}.ipa"); d = r.get_json()
+    assert r.status_code == 200 and d["name"] == f"{z_title}.ipa" and f'data-file="{z_title}.ipa"' in d["html"], (r.status_code, d)
+    assert (X.APPS / f"{z_title}.ipa").exists() and ("Apple TV ·" if z_plat == "appletvos" else "iPhone ·") in d["html"]
+deadline = time.monotonic() + 10  # signed in the background at once, no page load needed
+while not all(X.own_ipa_state(X.APPS / f"{n}.ipa") == "Signed" for n in ("Lamp", "Sofa")) and time.monotonic() < deadline:
+    threading.Event().wait(.02)
+assert sorted(z_signs) == [("Lamp.ipa", X.PROFILE), ("Sofa.ipa", X.TV_PROFILE)], z_signs
+assert (X.SIGNED / "Lamp.ipa").exists() and (X.SIGNED / "Sofa.ipa").exists()
+mp = xboss.get("/admin/apps").data.decode()
+assert mp.count("· Signed</small>") == 2 and "No IPAs uploaded yet." in mp and re.search(r"id=fnone hidden", mp)
+assert "<div>Your IPAs</div><span class=val>2</span>" in xboss.get("/admin").data.decode()
+h = xboss.get("/").data.decode(); tv_at = h.index("id=tvapps")
+assert -1 < h.index("Lamp") < tv_at < h.index("Sofa"), "Lamp in the iPhone apps, Sofa under Apple TV"
+assert "pymobiledevice3 apps install --remotepairing Sofa.ipa" in h and "Lamp.ipa" not in h[tv_at:]
+r = zup(io.BytesIO(b"hello"), "notes.txt"); assert r.status_code == 400 and "isn't an IPA" in r.get_json()["error"]
+r = zup(io.BytesIO(b"not a zip"), "Fake.ipa"); assert r.status_code == 400 and "isn't an IPA" in r.get_json()["error"] and not (X.APPS / "Fake.ipa").exists()
+(X.APPS / ".com.me.synced.version").write_text("3"); (X.APPS / "com.me.synced.ipa").write_bytes(z_ipa("Synced", "iphoneos").getvalue())
+r = zup(z_ipa("Lamp", "iphoneos"), "com.me.synced.ipa"); assert r.status_code == 400 and "App Sources" in r.get_json()["error"]
+assert "com.me.synced" not in xboss.get("/admin/apps").data.decode()  # App Sources' downloads aren't listed here
+assert not list(X.APPS.glob(".*.upload"))
+r = xboss.post("/admin/apps", data={"csrf": xcsrf, "files": [(z_ipa("Lamp", "iphoneos"), "Lamp.ipa")]}, content_type="multipart/form-data")
+assert r.location == "/admin/apps?done=files"  # the form post without JavaScript, replacing Lamp.ipa
+assert xf.post("/admin/apps", data={"csrf": fcsrf, "json": "1"}).status_code == 403 and xf.post("/admin/apps/delete", data={"csrf": fcsrf, "name": "Lamp.ipa"}).status_code == 403
+assert xboss.post("/admin/apps/delete", data={"csrf": xcsrf, "name": "com.me.synced.ipa"}).status_code == 404
+assert xboss.post("/admin/apps/delete", data={"csrf": xcsrf, "name": "../signed/Lamp.ipa"}).status_code == 404
+for n in ("Sofa", "Lamp"):
+    r = xboss.post("/admin/apps/delete", data={"csrf": xcsrf, "name": f"{n}.ipa"}); assert r.location == "/admin/apps?done=ipa-deleted"
+    assert not (X.APPS / f"{n}.ipa").exists() and not (X.SIGNED / f"{n}.ipa").exists() and not X.signer_stamp_file(X.SIGNED / f"{n}.ipa").exists()
+assert "Deleted, with its signed copy." in xboss.get("/admin/apps?done=ipa-deleted").data.decode()
+h = xboss.get("/").data.decode(); assert "Sofa" not in h and "Lamp" not in h
+X.subprocess.run = z_run
 # B32: Apple lists at most 200 devices a page and names the next page in links.next: fetch_devices follows it, so an account
 # with more than 200 (iPhones, Apple TVs, turned-off ones) gets them all and the Apple TV slot check counts every one
 y_dev = [{"id": f"Y{i}", "attributes": {"udid": f"{i:040x}", "status": "DISABLED", "deviceClass": "APPLE_TV" if i % 2 else "IPHONE"}} for i in range(250)]
