@@ -1,0 +1,168 @@
+# Apple TV
+
+SideDrop can sign apps for an Apple TV as well as for iPhones, with the same certificate. This page is for the person
+who runs SideDrop and for friends who want apps on an Apple TV. It goes further than the iPhone walkthrough in
+[become-a-distributor.md](become-a-distributor.md): an Apple TV can't register itself from a web page, so some steps
+are done from a computer.
+
+## How it differs from iPhone
+
+- tvOS can't install a profile. It has no Safari and no `itms-services`, so there is no Register button and no install
+  from a link on the Apple TV.
+- The Apple TV's UDID is typed in by hand.
+- Apps are installed from a computer that is paired with the Apple TV and on the same network. That is true for every
+  install and every update.
+- iFizBox is not offered for an Apple TV.
+
+## For the distributor
+
+You need no extra setup. Put a tvOS IPA in `data/apps/`, or list the app in an AltStore source. A tvOS app is one whose
+Info.plist has `DTPlatformName` set to `appletvos`. It is signed once an Apple TV is enabled. With none enabled, it
+isn't signed.
+
+Apple TVs are kept on **Manage → Apple TVs**. There you add one (a name and its UDID), see the list, rename one, or turn
+one off. Turning on an Apple TV that was turned off is for the admin only.
+
+Apple TVs go in their own tvOS ad hoc profile, not the iPhones' one. Only tvOS apps are signed with it. The profile is
+described in [developer-account.md](developer-account.md#4-iphones-and-the-profile).
+
+## Pair the Apple TV
+
+Pairing lets a computer read the Apple TV's UDID and install apps on it. Do it once per computer.
+
+1. On the Apple TV, open **Settings → Remotes and Devices → Remote App and Devices** and leave it there. The Apple TV
+   only offers pairing while that screen is open.
+2. On the computer, install pymobiledevice3, for example with `uv tool install pymobiledevice3` or
+   `pipx install pymobiledevice3`. The version used for testing is 11.61.1.
+3. Run `pymobiledevice3 remote pair`. Someone at the Apple TV reads the PIN it shows, and you type that PIN on the
+   computer.
+4. If more than one Apple TV is offering pairing, `--name <name>` picks one of them. `--udid <identifier>` does the same
+   by identifier. See `pymobiledevice3 remote pair --help`.
+
+`pymobiledevice3 remote browse` then lists the Apple TV on the network. No root or `sudo` is needed.
+
+To pair again, first delete this computer's pairing record for that Apple TV with
+`pymobiledevice3 remote delete-pair <udid>`.
+
+On a Mac with Xcode, pair the Apple TV in **Window → Devices and Simulators** instead.
+
+## Find the UDID
+
+Without a Mac, after pairing, run:
+
+```bash
+pymobiledevice3 remote rsd-info --remotepairing
+```
+
+The value of `UniqueDeviceID` is the UDID.
+
+On a Mac, open Xcode's **Window → Devices and Simulators**, pick the Apple TV and copy its **Identifier**. Apple
+Configurator also shows a UDID for a paired Apple TV. That is from Apple's documentation and hasn't been tried here.
+
+An Apple TV's UDID has one of two forms:
+
+- 40 hex digits. The Apple TV 4K (2nd generation) used for testing has this form.
+- 8 hex digits, a dash, then 16 hex digits.
+
+Type the UDID as it is read. If SideDrop says it isn't a UDID, check the form first.
+
+## Register it
+
+Register each Apple TV by its UDID and a name. Apple then registers it with the developer account.
+
+- **The admin** adds it on **Manage → Apple TVs**.
+- **A friend** adds it on **Settings → Apple TV**. The admin doesn't see that page; the admin uses Manage.
+- **A guest from a One iPhone invite** can register one Apple TV the same way.
+
+Apple sets the device class from its own records, so only a real Apple TV's UDID works. A UDID that Apple takes as
+another kind of device is turned off again and refused. It still uses one of the Apple TV slots until the membership
+renews.
+
+Apple may say the Apple TV is still being processed. That can take up to a day. SideDrop asks Apple again, and signs
+the Apple TV apps once the Apple TV is on.
+
+## Install apps
+
+The **Apps** tab has an **Apple TV** section. It appears only when there is a tvOS app. Who sees it:
+
+- the admin, for any Apple TV in the tvOS profile;
+- a guest from a One iPhone invite, for its Apple TV;
+- a friend who registered an Apple TV, for the ones they registered. This is remembered in the browser session that
+  registered it, and under their registered iPhone.
+
+Each app has a **DOWNLOAD IPA** button and two commands, each with a **COPY** button. The download link is signed. It
+works without signing in, so `curl` or `wget` can use it, and it lasts 7 days.
+
+### Get the IPA onto the computer
+
+- If the computer's browser shows the section (the admin signed in there, or see the last point), click
+  **DOWNLOAD IPA** and keep the file name `<name>.ipa`, which the commands on the page use.
+- If you browse on an iPhone, touch and hold **DOWNLOAD IPA**, choose **Copy Link**, and open the link on the computer.
+  Or run `curl -o <name>.ipa '<link>'`. Keep the name the page's commands use.
+- A friend who signs in with the password (not a One iPhone invite guest) can instead sign in on the computer and
+  register the same UDID again on **Settings → Apple TV** there. The section then shows in that browser.
+
+### Without a Mac
+
+In the folder with the IPA, run this, with `App.ipa` standing for the file's name (`<name>.ipa` on the page):
+
+```bash
+pymobiledevice3 apps install --remotepairing App.ipa
+```
+
+This was tried from Linux and took a few seconds.
+
+With several Apple TVs paired, add `--udid <identifier>`, the identifier the pairing record is stored under. It is
+required when there is more than one. See `pymobiledevice3 apps install --help`.
+
+To check what is installed:
+
+```bash
+pymobiledevice3 apps query --remotepairing <bundle id>
+```
+
+### With a Mac
+
+After pairing in Xcode, run this in the folder with the IPA:
+
+```bash
+xcrun devicectl device install app --device <UDID or name> App.ipa
+```
+
+This hasn't been tried. The page fills in the UDID when you have exactly one Apple TV. With more than one, it shows
+`<UDID>`, and you put in the UDID or the Apple TV's name. If `xcrun` says it is unable to find `devicectl`, set
+`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` first.
+
+## Limits
+
+- 100 Apple TVs per developer account per membership year, counted apart from iPhones. A turned-off Apple TV keeps its
+  slot until the membership renews.
+- Apps stop opening when the certificate expires, as on iPhone. Then they must be signed again and installed again from
+  a computer.
+- New app versions are not pushed to the Apple TV. Download and install them again.
+- App files in `data/appfiles/` are not listed in the Apple TV section.
+- One App ID is used for every app. The iOS group fix is not applied to tvOS apps.
+- Friends can't turn on an Apple TV that was turned off.
+- Each One iPhone invite registers one Apple TV.
+- Anyone with a download link can use it for 7 days.
+
+## What has been tried
+
+Tried: an Apple TV 4K (2nd generation) on tvOS 26.5, with a small test app signed with zsign, from Linux. Pairing, the
+UDID, installing and launching all worked. The test app was removed afterwards.
+
+Not tried:
+
+- pymobiledevice3 on Windows or macOS;
+- Xcode, `xcrun devicectl` and Apple Configurator;
+- other Apple TV models and tvOS versions;
+- real third-party tvOS apps, including ones with extensions;
+- how long a pairing lasts;
+- the whole flow through SideDrop's own pages on a real Apple TV.
+
+## When it doesn't work
+
+- The Apple TV only offers pairing while **Settings → Remotes and Devices → Remote App and Devices** is open on it.
+- SideDrop says the UDID isn't one: check its form (see [Find the UDID](#find-the-udid)).
+- The Apple TV section is missing when there is no tvOS app, when no Apple TV is on (it is still waiting for Apple, or
+  was turned off), or when this browser isn't the one that registered the Apple TV.

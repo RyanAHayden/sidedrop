@@ -132,8 +132,10 @@ Sign in with the admin password instead of the friends' one and **Settings → M
   <img src="docs/img/sources.png" alt="App Sources: the AltStore sources to mirror and sign" width="32%">
 </p>
 
-**Apple TVs** registers an Apple TV by its UDID (tvOS has no profile or Safari step); friends can do the same on Settings → Apple TV. **iFizBox** edits the sources and settings iFizBox starts with, and Manage warns at the top when the certificate is
-about to expire or can't sign. The details are in [docs/configuration.md](docs/configuration.md#manage-in-more-detail).
+**Apple TVs** registers an Apple TV by its UDID (tvOS has no profile or Safari step); friends can do the same on
+Settings → Apple TV, and [docs/apple-tv.md](docs/apple-tv.md) covers pairing and installing apps on one. **iFizBox**
+edits the sources and settings iFizBox starts with, and Manage warns at the top when the certificate is about to expire
+or can't sign. The details are in [docs/configuration.md](docs/configuration.md#manage-in-more-detail).
 
 ## Configuration
 
@@ -167,6 +169,8 @@ Editing the lists on GitHub, `deploy.sh`, and having CI sign new releases right 
 ## Limits
 
 - **100 iPhones** per developer account per membership year. Disabling a device only frees its slot at renewal.
+- **100 Apple TVs** per developer account per membership year, counted apart from iPhones. Apps for an Apple TV are
+  installed from a computer, not from the page: see [docs/apple-tv.md](docs/apple-tv.md).
 - **One year**: ad hoc apps stop launching when the distribution certificate expires. Make a new one on Manage →
   Signing and everything is signed again.
 - **Developer Mode** must be on, once per phone. Apple documents it only for development-signed apps, but iOS 27
@@ -203,7 +207,7 @@ uv run -q --no-project --with-requirements requirements.txt --with playwright --
 | `static/` | the walkthrough screenshots and nav art the pages use |
 | `*-sources.txt` | source lists (see above) |
 | `Dockerfile`, `compose.yaml`, `deploy.sh` | the image, Compose service and pull-deploy |
-| `docs/` | [becoming a distributor](docs/become-a-distributor.md), [the developer account](docs/developer-account.md), [configuration](docs/configuration.md), README screenshots |
+| `docs/` | [becoming a distributor](docs/become-a-distributor.md), [the developer account](docs/developer-account.md), [configuration](docs/configuration.md), [Apple TV](docs/apple-tv.md), README screenshots |
 
 ## License
 

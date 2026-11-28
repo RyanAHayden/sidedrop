@@ -117,7 +117,7 @@ iPhones in it; both open Signing) and **Apps** (App Sources, Files for Friends, 
   TV apps once it is on. Finding the UDID: pair the Apple TV (on it: Settings › Remotes and Devices › Remote App and
   Devices), then read it in Xcode's Devices and Simulators window (Identifier), in Apple Configurator (UDID), or without a
   Mac with `pymobiledevice3 remote pair` (type the PIN the TV shows) and `pymobiledevice3 remote rsd-info --remotepairing`
-  (UniqueDeviceID).
+  (UniqueDeviceID). The whole flow is in [apple-tv.md](apple-tv.md).
 - **Signing**: replace the API key, have Apple make a new certificate (if the account already has the most Apple
   allows, it lists them and you pick one to revoke; SideDrop never revokes one itself), or upload your own `cert.p12`
   under **Manual**. A new certificate gets a new profile and every app is signed again. Manage warns at the top when
