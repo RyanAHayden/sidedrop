@@ -238,6 +238,15 @@ A.SYNC_TOKEN = "tok"
 assert anon.post("/sync").status_code == 403
 assert anon.post("/sync", headers={"Authorization": "Bearer nope"}).status_code == 403
 assert anon.post("/sync", headers={"Authorization": "Bearer tok"}).status_code == 202
+# ...and its background run syncs then re-signs (run in line here, so a missing function fails the test)
+real_sync, real_rl, sync_steps = A.sync_if_stale, A.resign_logged, []
+A.sync_if_stale, A.resign_logged = lambda age: sync_steps.append(("sync", age)), lambda: sync_steps.append("resign")
+threading.Thread.start = lambda self: self.run()
+try:
+    assert anon.post("/sync", headers={"Authorization": "Bearer tok"}).status_code == 202
+finally:
+    threading.Thread.start, A.sync_if_stale, A.resign_logged = start, real_sync, real_rl
+assert sync_steps == [("sync", 0), "resign"], sync_steps
 
 # apps outside the wildcard get re-IDed under it; ones inside are left alone
 assert A.fit_bundle_id("com.me.demo") is None

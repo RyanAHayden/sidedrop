@@ -3717,7 +3717,7 @@ def sync_now():
 
     def run():
         sync_if_stale(0)
-        resign_and_notify()
+        resign_logged()
     threading.Thread(target=run, daemon=True).start()  # return right away; CI shouldn't wait on downloads
     return "", 202
 
