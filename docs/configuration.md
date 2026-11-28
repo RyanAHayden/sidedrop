@@ -49,7 +49,7 @@ files/          Files for Friends, uploaded on Manage
 config/         Manage's edits of the source lists
 ```
 
-`signed/`, `adhoc.mobileprovision`, `setup.json`, `secret.key` and the JSON state files are generated.
+`signed/`, `adhoc.mobileprovision`, `tvos-adhoc.mobileprovision` (only when an Apple TV is enabled), `setup.json`, `secret.key` and the JSON state files are generated.
 
 The grey version line at the bottom of Apps and Settings shows the commit the image was built from, when built with
 `SIDEDROP_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build`.

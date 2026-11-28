@@ -67,6 +67,13 @@ You don't register iPhones or make profiles on developer.apple.com. When a frien
 adds the UDID to the account through the API, makes a new Ad Hoc profile for `BUNDLE_ID` with every enabled iPhone
 and your certificate, and re-signs every app.
 
+Apple counts an Apple TV as a device of platform iOS, but refuses an iOS Ad Hoc profile that holds one. So SideDrop
+makes two profiles. The iOS one ("sidedrop adhoc", `PROFILE_NAME`) holds every enabled iPhone (and iPad and iPod) and
+no Apple TV. When at least one Apple TV is enabled in the account, a tvOS Ad Hoc profile ("sidedrop tvos adhoc",
+`TV_PROFILE_NAME`) holds the enabled Apple TVs and is kept as `data/tvos-adhoc.mobileprovision`. With no Apple TV
+enabled, the tvOS profile is deleted, since Apple refuses one with no devices. A failure making the tvOS profile is
+logged and never stops the iOS one. Signing tvOS apps with it is not built yet.
+
 SideDrop makes the profile again when an iPhone registers or is turned on or off, when the signing files change on
 Manage, and when it starts and finds the profile made for another certificate or App ID (you changed `cert.p12`,
 `P12_PASSWORD` or `BUNDLE_ID` on the server) or had to add capabilities to the App ID. A profile holds the
