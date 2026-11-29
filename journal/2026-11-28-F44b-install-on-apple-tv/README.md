@@ -58,7 +58,7 @@ At the end of test_app.py:
 ## Not verified
 
 - The page's JavaScript was driven in headless Chromium on the live site (F44b1), but not in Safari on an iPhone.
-- A large app. Only a 125 KB app was installed. The upload prints no PROGRESS lines (the page says Sending the app… with no percent), so the 30-minute silence limit assumes a big app uploads within that.
+- A large app. Only tiny apps were installed (125 KB here, 5 KB in F44b1). The upload prints no PROGRESS lines (the page says Sending the app… with no percent), so the 30-minute silence limit assumes a big app uploads within that.
 - The admin sees INSTALL only for Apple TVs in the tvOS profile's list being non-empty (the section shows when an Apple TV is registered and enabled); a paired TV that isn't registered can't run the signed app anyway.
 - The installed path calls pymobiledevice3's pieces (userspace tunnel, installation_proxy) instead of its `apps install --remotepairing` command, whose own Bonjour browse fails on the NAS (see F44a).
 - The wording of failures other than ConnectionTerminatedError against a real TV. ApplicationVerificationFailed and the others come from reading pymobiledevice3's source; they were not seen on a TV.
