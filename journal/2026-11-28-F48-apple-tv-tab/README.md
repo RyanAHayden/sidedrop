@@ -7,8 +7,9 @@
   Apple TV, Settings: 5 at most; `.tabs` is already `grid-auto-columns:1fr`, so a 5th column needs no CSS change
   (comment updated).
 - The tab, in order: Add IPA (`#tvup`: a one-file form posting to `/admin/apps`, the Manage > Your IPAs upload, with
-  json=1 by XHR and a progress label; the page reloads once the IPA is saved, so it shows as Signing… then its
-  rows; without JS the form posts and lands on Your IPAs), then Apple TV Apps (every signed tvOS IPA, DOWNLOAD IPA
+  json=1 by XHR and a progress label; the page reloads 1.5 s after the IPA is saved; GET / signs stale IPAs
+  before it renders (unless a registration's re-sign is running), so the app is usually listed on that reload; if
+  not, it shows on the next Reload; without JS the form posts and lands on Your IPAs), then Apple TV Apps (every signed tvOS IPA, DOWNLOAD IPA
   kept, and F44b's INSTALL row per paired Apple TV with its poll script, moved here as is), then the Pair Apple TV
   row (`#tvPairTab`, "N paired", pushes /admin/apple-tvs/pair).
 - The Apps tab's Apple TV section (`#tvapps`) is now only for friends and invite guests: Download IPA and the
@@ -20,6 +21,19 @@
 
 - A friend check placed after the F42 test turned the friend's Apple TV off had no DOWNLOAD IPA any more; the
   friend checks went to the F42 block, where both friends have one.
+
+## Decisions
+
+- The admin's Settings > Apple TV row now goes to the tab, as the brief says, so the admin's /apple-tv page is no
+  longer linked from Settings. The admin registers an Apple TV by its UDID under Manage > Apple TVs (same form).
+- Kept small texts the tab needs: an empty state with no Apple TV apps, a footer when nothing is paired, and the
+  Pair row's footer (as on F45's page).
+
+## Spec review
+
+Fixed a stray whitespace change and made the tab bar test check the grid rule and count the 5 tabs, not a comment.
+Its other notes (extra footers, the noscript button, Settings' row no longer reaching /apple-tv) are kept on purpose,
+see Decisions.
 
 ## Tests
 

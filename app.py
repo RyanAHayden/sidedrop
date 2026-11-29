@@ -1285,7 +1285,7 @@ If they sent you an invite link, open it again: it signs you in with no password
     apps = [a for a in apps if a not in third and a not in ifizbox and a not in tv_apps]
     my_tvs = my_apple_tvs() if tv_apps else []
     tv_paired = tvpair.paired(DATA) if is_admin() else []  # F48: the Apple TV tab's INSTALL rows and Pair Apple TV count
-    ifz =ifizbox[0] if ifizbox else None
+    ifz = ifizbox[0] if ifizbox else None
     resp = make_response(page("""<style>
 .splash{display:flex;align-items:center;gap:14px;padding:2px 6px 4px} .splash img{width:76px;height:76px;flex:none;border-radius:15px;box-shadow:0 3px 6px rgba(0,0,0,.45)}
 .splash h2{font-size:23px;font-weight:400;letter-spacing:-.3px;line-height:1.15;text-shadow:var(--emboss)} .splash p{margin:3px 0 0;font-size:16px;text-shadow:var(--emboss)}

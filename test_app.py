@@ -846,7 +846,8 @@ assert "notes v2.txt" in html and "href=/admin data-push>" not in html, "a frien
 assert re.findall(r"<a href=#(\w+)><svg", html) == ["apps", "ifizbox", "files", "settings"] and "id=t-appletv" not in html  # F48: no Apple TV tab for a friend
 bh = boss.get("/").data.decode()  # F48: the admin's Apple TV tab, before Settings: 5 tabs with Files, the most the bar holds
 assert re.findall(r"<a href=#(\w+)><svg", bh) == ["apps", "ifizbox", "files", "appletv", "settings"] and "id=t-appletv" in bh
-assert "grid-auto-columns:1fr;" in bh and "5 with both" in bh
+assert re.search(r"\.tabs\{position:fixed;[^}]*display:grid;grid-auto-flow:column;grid-auto-columns:1fr;", bh)  # one equal column a tab, however many
+assert len(re.findall(r"<a href=#\w+><svg", bh[bh.index("<nav class=tabs"):bh.index("</nav>", bh.index("<nav class=tabs"))])) == 5
 t_apps, t_files = (re.search(rf"<section class=page id=t-{t} .*?</section>", html, re.S).group(0) for t in ("apps", "files"))
 assert "notes v2.txt" in t_files and "notes v2.txt" not in t_apps and "Files</h3>" not in t_apps
 dl = re.search(r'href="(https://x\.test/f/notes%20v2\.txt\?[^"]+)"', html).group(1).replace("&amp;", "&")
