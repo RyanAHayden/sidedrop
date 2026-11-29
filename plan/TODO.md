@@ -2,7 +2,6 @@
 
 ### Next
 
-- [ ] **F50** Once iFizBox is installed from SideDrop, its install buttons say OPEN iFizBox instead of INSTALL, and tapping one opens the app (ifizbox:// — the scheme the import link already uses). This covers Home's iFizBox card INSTALL (ifzGo) and the iFizBox page's Install button (#ifzb). It switches when ifzRun reaches 'iOS is installing' (the install poll's stage 2). The state is only a JS variable for the open page: no localStorage, sessionStorage, cookie or server state, so closing or reloading the window brings INSTALL back. A refreshIn swap of t-ifizbox keeps the label. Check: test_app.py checks the page JS has the switch and doesn't persist it; screenshot the card and page before and after a faked install. | files: app.py, test_app.py
 ### Follow-ups
 
 - [~] **F32** (follow-up, low) Register step screenshots: capture Settings' Profile Downloaded row (under the name) and the Install Profile sheet with Install top-right, on a current-iOS iPhone, as static/reg1.jpg/reg2.jpg, and show them under the register steps and Help's Register iPhone Didn't Work like sdp1-3 (R1 changed the wording only) | files: app.py, static/**, test_app.py BLOCKED: shelved: BLOCKED: send two screenshots from your iOS 26/27 iPhone — Settings with the Profile Downloaded row under your name, and the Install Profile sheet (Install top-right) — and drop them in static/ as reg1.png/reg2.png; then crop, circle and wire them in like sdp1-3 (journal/2026-11-20-f32-register-shots)
