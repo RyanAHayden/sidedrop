@@ -2004,6 +2004,9 @@ assert xf.get("/admin/apple-tvs/pair").status_code == 302
 h = xboss.get("/apple-tv").data.decode(); assert "Register Apple TV" in h and "Pair Apple TV</div>\n<span class=val>0 paired<" in h
 assert '<a class="row mrow" href=/admin/apple-tvs/pair data-push>' in h[h.index("id=tvPair"):] and h.index("id=tvPair") < h.index("<form")
 h = xboss.get("/admin/apple-tvs/pair").data.decode(); assert "Remote App and Devices" in h and "No Apple TVs paired yet." in h
+# B35: the PIN form and the message box are .c (display:flex), which outranks the hidden attribute without a .c[hidden] rule
+assert '<form class="c mg" data-pin hidden>' in h and "<p class=c data-msg hidden>" in h and ".c[hidden]{display:none}" in h
+assert h.index(".c{padding") < h.index(".c[hidden]{display:none}")  # after .c, so it wins at equal source order too
 assert xboss.get("/admin/apple-tvs/pair/state.json").get_json()["state"] == "none"
 r = xboss.post("/admin/apple-tvs/pair/start", data={"csrf": xcsrf, "identifier": "PAIR-ID-1"}).get_json()
 assert r["state"] == "failed" and "last Find" in r["error"]  # only what Find found can be paired

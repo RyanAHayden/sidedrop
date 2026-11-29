@@ -1102,7 +1102,7 @@ h3.hdr{font-size:17px;font-weight:700;line-height:21px;letter-spacing:-.01em;col
 .ver{margin:14px 10px 6px;font-size:13px;line-height:16px;text-align:center;color:var(--head);text-shadow:var(--emboss);overflow-wrap:anywhere} .ver.vc{margin-top:-4px;opacity:.8}
 .alert .ver{margin:0 0 4px;font-size:13px;line-height:16px;color:inherit;text-shadow:inherit;opacity:.85} .alert .ver.vc{margin-bottom:10px;opacity:.7}
 .c,.g{background:var(--plain);border:1px solid var(--line);border-radius:9.5px;box-shadow:inset 0 .5px .5px rgba(0,0,0,.2);overflow:hidden} .g{background:var(--table)}
-.c{padding:14px;margin:0 0 12px;display:flex;flex-direction:column;gap:10px} .c p{margin:0}
+.c{padding:14px;margin:0 0 12px;display:flex;flex-direction:column;gap:10px} .c p{margin:0} .c[hidden]{display:none}  /* B35: display:flex outranked hidden (Pair Apple TV's PIN form and message showed before pairing) */
 a.b,label.b,button{display:block;box-sizing:border-box;width:100%;font:inherit;font-weight:700;line-height:1.2;text-align:center;cursor:pointer;padding:11px;color:#fff;
  text-shadow:0 -1px 0 rgba(0,0,0,.4);border:1px solid #2b4f8a;border-radius:9px;background:var(--bluebtn);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 1px 2px rgba(0,0,0,.3)}
 a.b.grey,label.b.grey,button.grey{color:#38404b;text-shadow:var(--emboss);border-color:#8d97a5;background:linear-gradient(#fff,#e9ebee 50%,#dde0e5 51%,#eceef1)}
