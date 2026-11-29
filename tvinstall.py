@@ -95,7 +95,7 @@ class Install:
         if code == 0 and "INSTALLED" in self.lines:
             self.state, self.percent = "installed", 100
         elif self.state != "failed":
-            self.error = self.error or failure(self.lines, self.tv["name"])
+            self.error = self.error or failure(self.lines, self.tv["name"], self.app)
             self.state = "failed"
             print(f"installing {self.app} on {self.tv['name']} failed: {' | '.join(self.lines[-6:])}", flush=True)
 
@@ -108,9 +108,13 @@ class Install:
         return {"app": self.app, "tv": self.tv["name"], "state": self.state, "percent": self.percent, "error": self.error}
 
 
-def failure(lines, name):
+def failure(lines, name, app="this app"):
     """What went wrong, from the child's last lines, in words for the page."""
     text = " ".join(lines[-8:])
+    if "MismatchedApplicationIdentifierEntitlement" in text:
+        # the TV already has an app with this bundle ID from another signer, most often the App Store's (MuTube keeps
+        # YouTube's bundle ID: seen on r/office/tv, 2026-11-28); installd won't replace it
+        return f"{name} already has {app} from the App Store or another signer. Delete it on the Apple TV, then INSTALL again."
     if "NORECORD" in lines:
         return f"The server has no pairing record for {name}. Pair it again in Manage › Apple TVs › Pair Apple TV."
     if "NOTFOUND" in lines:

@@ -2080,7 +2080,12 @@ assert "no pairing record for r/office/tv" in i_wait("failed")["error"]
 assert "didn't find r/office/tv on the network" in I.failure(["STEP finding", "NOTFOUND"], "r/office/tv")
 assert "Pair it again" in I.failure(["pymobiledevice3.exceptions.ConnectionTerminatedError: Connection was terminated abruptly."], "t")
 assert "refused the app's signature" in I.failure(["AppInstallError: ApplicationVerificationFailed"], "r/office/tv")
-assert I.failure(["Traceback (most recent call last):", "File x", "RuntimeError: boom"], "t") == "The install didn't finish. (RuntimeError: boom)"
+assert I.failure(["Traceback (most recent call last):", "File x", "pymobiledevice3.exceptions.AppInstallError: "
+                  "MismatchedApplicationIdentifierEntitlement: Upgrade's application-identifier entitlement string "
+                  "(ABCDE12345.com.google.ios.youtube) does not match installed application's application-identifier "
+                  "string (EQHXZ8M8AV.com.google.ios.youtube); rejecting upgr"], "r/office/tv", "YouTube") == \
+    "r/office/tv already has YouTube from the App Store or another signer. Delete it on the Apple TV, then INSTALL again."
+assert I.failure(["Traceback (most recent call last):", "File x", "RuntimeError: boom"], "t") =="The install didn't finish. (RuntimeError: boom)"
 I.child_cmd = lambda ident, ipa: [sys.executable, "-c", "import time; print('STEP finding', flush=True); time.sleep(60)"]
 i_slow = I.start(X.DATA, T.paired(X.DATA)[0], "Sofa", X.SIGNED / "Sofa.ipa"); i_wait("finding"); i_slow.at -= I.INSTALL_TIMEOUT + 1
 assert "didn't answer for 30 minutes" in i_wait("failed")["error"] and i_slow.proc.wait(10) is not None  # a silent child is stopped

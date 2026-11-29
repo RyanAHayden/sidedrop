@@ -215,3 +215,7 @@ Not tried:
   Apple TV is on, awake and on the same network as the server.
 - INSTALL says "The Apple TV refused this server's pairing.": pair it again in **Manage → Apple TVs → Pair Apple TV**.
   The TV must be on **Settings → Remotes and Devices → Remote App and Devices** while pairing.
+- INSTALL says "`<name>` already has `<app>` from the App Store or another signer.": the Apple TV already has an app
+  with the same bundle ID, signed by someone else (tvOS reports `MismatchedApplicationIdentifierEntitlement`). This is
+  most often the App Store app: MuTube keeps YouTube's bundle ID, so it can't replace the App Store YouTube. Delete the
+  app on the Apple TV, then press INSTALL again.
