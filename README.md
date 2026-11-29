@@ -29,6 +29,7 @@ with your certificate, ready to install from Safari.</p>
 - [Screenshots](#screenshots)
 - [Quick start](#quick-start)
 - [What the admin can do](#what-the-admin-can-do)
+- [Apple TV](#apple-tv)
 - [Configuration](#configuration)
 - [Apps, sources and files](#apps-sources-and-files)
 - [Limits](#limits)
@@ -54,7 +55,8 @@ That's once per iPhone. After that:
   bring files with it (a game pack, say), listed under its Install button. Every row offers the current version to
   install; SideDrop doesn't track what each phone installed or announce updates (iFizBox does that on the phone).
 - **iFizBox** installs [iFizBox](https://ifizbox.com), a package manager that signs apps on the phone, with your
-  certificate and your sources already inside it.
+  certificate and your sources already inside it. Once iOS is installing it, the Apps tab's iFizBox card says **OPEN**
+  and the iFizBox page's button says **Open iFizBox**; both open iFizBox. Reloading the page brings **INSTALL** back.
 - **Files** shows files the admin shared with everyone.
 
 SideDrop serves the apps you put on it and nothing else. For their own IPAs and apps from any other source, friends
@@ -132,10 +134,29 @@ Sign in with the admin password instead of the friends' one and **Settings → M
   <img src="docs/img/sources.png" alt="App Sources: the AltStore sources to mirror and sign" width="32%">
 </p>
 
-**Apple TVs** registers an Apple TV by its UDID (tvOS has no profile or Safari step); friends can do the same on
-Settings → Apple TV, and [docs/apple-tv.md](docs/apple-tv.md) covers pairing and installing apps on one. Apple TV tab → Pair Apple TV pairs an Apple TV on the server's network with the server; the Apple TV tab then has an INSTALL row per paired Apple TV under each Apple TV app, and the server installs the signed app itself. **iFizBox**
-edits the sources and settings iFizBox starts with, and Manage warns at the top when the certificate is about to expire
-or can't sign. The details are in [docs/configuration.md](docs/configuration.md#manage-in-more-detail).
+**iFizBox** edits the sources and settings iFizBox starts with, and Manage warns at the top when the certificate is about
+to expire or can't sign. The details are in [docs/configuration.md](docs/configuration.md#manage-in-more-detail).
+Apple TVs have [their own section](#apple-tv).
+
+## Apple TV
+
+SideDrop signs apps for an Apple TV with the same certificate as for iPhones. tvOS has no profile or Safari step, so an
+Apple TV is registered by its UDID, typed in by hand. iFizBox is not offered for it.
+
+- **Pair Apple TV** (Apple TV tab → Pair Apple TV): on the Apple TV, open **Settings → Remotes and Devices → Remote App
+  and Devices** and stay there. Then tap **Find Apple TVs**, pick the Apple TV, type the PIN it shows (the PIN box
+  appears once pairing starts) and tap **Pair**. Pairing also registers the Apple TV with Apple. The server must be on
+  the same network as the Apple TV.
+- **INSTALL** (Apple TV tab, admin only): each Apple TV app has one row per paired Apple TV. The server sends the
+  signed app itself, so no computer is needed.
+- **Manage Apple TVs** (Apple TV tab → Pair Apple TV → Manage Apple TVs): add one by its name and UDID, see the list,
+  rename one or turn one off.
+- **Friends** register an Apple TV on **Settings → Apple TV** (so does a guest from a One iPhone invite, for one Apple
+  TV). Their Apps tab then has an **Apple TV** section with **DOWNLOAD IPA**, and they install from a computer paired
+  with that Apple TV. A tvOS app is signed only once an Apple TV is enabled.
+
+The limit is 100 Apple TVs per developer account per membership year, counted apart from iPhones. The steps, the UDID
+and what has been tried are in [docs/apple-tv.md](docs/apple-tv.md).
 
 ## Configuration
 
@@ -169,7 +190,8 @@ Editing the lists on GitHub, `deploy.sh`, and having CI sign new releases right 
 ## Limits
 
 - **100 iPhones** per developer account per membership year. Disabling a device only frees its slot at renewal.
-- **100 Apple TVs** per developer account per membership year, counted apart from iPhones. The server installs Apple TV apps on the Apple TVs paired with it (INSTALL on the Apple TV tab, admin only); for an Apple TV it can't reach, like a friend's in another house, Download IPA and install it from a computer paired with that TV ([docs/apple-tv.md](docs/apple-tv.md)).
+- **100 Apple TVs** per developer account per membership year, counted apart from iPhones. A turned-off Apple TV keeps its
+  slot until the membership renews. See [Apple TV](#apple-tv).
 - **One year**: ad hoc apps stop launching when the distribution certificate expires. Make a new one on Manage →
   Signing and everything is signed again.
 - **Developer Mode** must be on, once per phone. Apple documents it only for development-signed apps, but iOS 27

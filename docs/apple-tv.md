@@ -73,7 +73,7 @@ Type the UDID as it is read. If SideDrop says it isn't a UDID, check the form fi
 Register each Apple TV by its UDID and a name. Apple then registers it with the developer account.
 
 - **The admin** adds it on **Apple TV tab → Pair Apple TV → Manage Apple TVs**.
-- **A friend** adds it on **Settings → Apple TV**. The admin doesn't see that page; the admin uses the Apple TV tab.
+- **A friend** adds it on **Settings → Apple TV**. For the admin, Settings → Apple TV opens the Apple TV tab instead.
 - **A guest from a One iPhone invite** can register one Apple TV the same way.
 
 Apple sets the device class from its own records, so only a real Apple TV's UDID works. A UDID that Apple takes as
@@ -85,15 +85,18 @@ the Apple TV apps once the Apple TV is on.
 
 ## Install apps
 
-The **Apps** tab has an **Apple TV** section. It appears only when there is a tvOS app. Who sees it:
+Friends and guests see an **Apple TV** section on the **Apps** tab. It appears only when there is a tvOS app and the viewer
+has an Apple TV that tvOS apps are signed for. Who sees it:
 
-- the admin, for any Apple TV in the tvOS profile;
 - a guest from a One iPhone invite, for its Apple TV;
 - a friend who registered an Apple TV, for the ones they registered. This is remembered in the browser session that
   registered it, and under their registered iPhone.
 
-Each app has a **DOWNLOAD IPA** button. The download link is signed. It works without signing in, so `curl` or `wget` can
-use it, and it lasts 7 days. Friends and guests see DOWNLOAD IPA only, no INSTALL.
+The admin doesn't see that section. The admin's Apple TV apps are on the **Apple TV** tab, with **DOWNLOAD IPA** and one
+**INSTALL** row per paired Apple TV.
+
+Each app in the section has a **DOWNLOAD IPA** button. The download link is signed. It works without signing in, so `curl`
+or `wget` can use it, and it lasts 7 days. Friends and guests see DOWNLOAD IPA only, no INSTALL.
 
 ### Install from the server
 
@@ -110,9 +113,10 @@ and needs no pymobiledevice3 and no computer:
 Pairing also registers the Apple TV with Apple. The server reads its UDID over the new pairing and registers it the way
 the Register Apple TV form does, so there is no separate **Register** step. The Pair page then shows **Registered**,
 **Apple is still adding it**, or Apple's error, and the Paired list shows each Apple TV's status. If the server can't
-read the UDID, the page says so. Then use the Register Apple TV form with the UDID (see [Find the UDID](#find-the-udid)).
+read the UDID, the page says so. Then add it by its UDID under **Manage Apple TVs** (see [Find the UDID](#find-the-udid)).
 The Apple TV must also be on. Finding its UDID by hand still needs a computer (Linux, Windows or Mac, see
-[Find the UDID](#find-the-udid)).
+[Find the UDID](#find-the-udid)). An Apple TV paired before the server read UDIDs shows **Not checked with Apple** in the
+Paired list; INSTALL an app on it, or pair it again, to check it.
 
 Then, on the Apple TV tab, each Apple TV app has one **INSTALL** row per paired Apple TV. Tap it. The row shows Finding…,
 Connecting…, Sending the app… (no percent), Installing… N%, then Installed. or the error. The row is hidden while the app
@@ -128,8 +132,9 @@ again stores it.
 For an Apple TV the server can't reach, such as a friend's in another house, get the IPA onto a computer paired with
 that Apple TV, and install it there by hand.
 
-- If the computer's browser shows the section (the admin signed in there, or see the last point), click
-  **DOWNLOAD IPA** and keep the file name `<name>.ipa`, which the commands below use.
+- If the computer's browser shows the Apple TV section (a friend's or guest's view, see the last point), click
+  **DOWNLOAD IPA** and keep the file name `<name>.ipa`, which the commands below use. The admin's **DOWNLOAD IPA** is on
+  the Apple TV tab.
 - If you browse on an iPhone, touch and hold **DOWNLOAD IPA**, choose **Copy Link**, and open the link on the computer.
   Or run `curl -o <name>.ipa '<link>'`. Keep the name the commands below use.
 - A friend who signs in with the password (not a One iPhone invite guest) can instead sign in on the computer and
@@ -210,11 +215,12 @@ Not tried:
 
 - The Apple TV only offers pairing while **Settings → Remotes and Devices → Remote App and Devices** is open on it.
 - SideDrop says the UDID isn't one: check its form (see [Find the UDID](#find-the-udid)).
-- The Apple TV section is missing when there is no tvOS app, when no Apple TV is on (it is still waiting for Apple, or
-  was turned off), or when this browser isn't the one that registered the Apple TV.
-- No INSTALL row under an Apple TV app: INSTALL is for the admin only, it needs an Apple TV paired with the server
-  (**Apple TV tab → Pair Apple TV**), and the row is hidden while the app shows Signing…. If the whole Apple TV
-  section is missing, see the point above about the section.
+- A friend's or guest's Apple TV section on the Apps tab is missing when there is no tvOS app, when no Apple TV is on (it
+  is still waiting for Apple, or was turned off), or when this browser isn't the one that registered the Apple TV. The
+  admin's Apple TV tab shows "No Apple TV apps yet" when there is no tvOS app.
+- No INSTALL row under an Apple TV app on the Apple TV tab: it needs an Apple TV paired with the server
+  (**Apple TV tab → Pair Apple TV**), and the row is hidden while the app shows Signing…. INSTALL is for the admin only,
+  so a friend's section shows DOWNLOAD IPA with no INSTALL row.
 - INSTALL didn't find the Apple TV (the page says "The server didn't find `<name>` on the network."): check that the
   Apple TV is on, awake and on the same network as the server.
 - INSTALL says "The Apple TV refused this server's pairing.": pair it again in **Apple TV tab → Pair Apple TV**.
