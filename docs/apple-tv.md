@@ -115,8 +115,7 @@ the Register Apple TV form does, so there is no separate **Register** step. The 
 **Apple is still adding it**, or Apple's error, and the Paired list shows each Apple TV's status. If the server can't
 read the UDID, the page says so. Then add it by its UDID under **Manage Apple TVs** (see [Find the UDID](#find-the-udid)).
 The Apple TV must also be on. Finding its UDID by hand still needs a computer (Linux, Windows or Mac, see
-[Find the UDID](#find-the-udid)). An Apple TV paired before the server read UDIDs shows **Not checked with Apple** in the
-Paired list; INSTALL an app on it, or pair it again, to check it.
+[Find the UDID](#find-the-udid)).
 
 Then, on the Apple TV tab, each Apple TV app has one **INSTALL** row per paired Apple TV. Tap it. The row shows Finding…,
 Connecting…, Sending the app… (no percent), Installing… N%, then Installed. or the error. The row is hidden while the app

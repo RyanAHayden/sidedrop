@@ -1,6 +1,6 @@
 # D11: Apple TV section in the README
 
-Status: done in docs. Not committed.
+Status: done.
 
 ## What was done
 
@@ -11,10 +11,12 @@ Status: done in docs. Not committed.
 - README.md, Limits, the 100 Apple TVs bullet: now the limit, the turned-off note ("keeps its slot until the membership renews"), and a link to the section.
 - docs/apple-tv.md, "Register it": the admin's Settings → Apple TV opens the Apple TV tab, instead of "the admin doesn't see that page".
 - docs/apple-tv.md, "Install apps": the Apple TV section is on the Apps tab for friends and One iPhone invite guests only; the admin's Apple TV apps are on the Apple TV tab, with DOWNLOAD IPA and an INSTALL row per paired Apple TV. The section also needs an Apple TV the viewer has that is in the tvOS profile.
-- docs/apple-tv.md, "Install from the server": the fallback now says "add it by its UDID under Manage Apple TVs" (the Register Apple TV form is there). One sentence added on "Not checked with Apple" in the Paired list and what to do about it.
+- docs/apple-tv.md, "Install from the server": the fallback now says "add it by its UDID under Manage Apple TVs" (the Register Apple TV form is there). A sentence on "Not checked with Apple" was added and then taken out after the spec review: the task did not ask for it.
 - docs/apple-tv.md, "Get the IPA onto the computer": the first bullet no longer says the admin sees the section; the admin's DOWNLOAD IPA is on the Apple TV tab.
 - docs/apple-tv.md, "When it doesn't work": the missing-section bullet is for friends and guests, with the admin's "No Apple TV apps yet" message; the missing-INSTALL bullet says INSTALL is admin only, so a friend's section has DOWNLOAD IPA and no INSTALL row.
 - Headings in docs/apple-tv.md are unchanged, so the existing anchors still work.
+- B35 (the PIN form hidden until pairing starts) shows only as "the PIN box appears once pairing starts" in the README.
+- After the spec review, the README's Friends bullet also names DOWNLOAD IPA as the way for any Apple TV the server can't reach, and says tvOS apps are signed once at least one Apple TV is enabled.
 
 ## Checked
 

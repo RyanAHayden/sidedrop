@@ -153,7 +153,8 @@ Apple TV is registered by its UDID, typed in by hand. iFizBox is not offered for
   rename one or turn one off.
 - **Friends** register an Apple TV on **Settings → Apple TV** (so does a guest from a One iPhone invite, for one Apple
   TV). Their Apps tab then has an **Apple TV** section with **DOWNLOAD IPA**, and they install from a computer paired
-  with that Apple TV. A tvOS app is signed only once an Apple TV is enabled.
+  with that Apple TV. That is also the way for any Apple TV the server can't reach, like one in another house. tvOS apps
+  are signed only once at least one Apple TV is enabled.
 
 The limit is 100 Apple TVs per developer account per membership year, counted apart from iPhones. The steps, the UDID
 and what has been tried are in [docs/apple-tv.md](docs/apple-tv.md).
