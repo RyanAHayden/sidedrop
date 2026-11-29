@@ -1,6 +1,6 @@
 # F44b: Install on Apple TV
 
-Status: done in code and tests. A real install on the office Apple TV was done from the NAS with tvinstall's child, not yet from the live page. The live app isn't on host networking and the TV isn't paired with the server yet; follow-up T2 does that.
+Status: done. A real install on the office Apple TV was done from the NAS with tvinstall's child, and now from the live page too (see the F44b1 section at the end).
 
 ## What was done
 
@@ -57,10 +57,55 @@ At the end of test_app.py:
 
 ## Not verified
 
-- The INSTALL button on the live page, end to end. The live app isn't on host networking, and the TV isn't paired with the server (T2).
-- The page's JavaScript (polling, progress text) was checked only by the tests' HTML asserts, not in a browser.
+- The page's JavaScript was driven in headless Chromium on the live site (F44b1), but not in Safari on an iPhone.
 - A large app. Only a 125 KB app was installed. The upload prints no PROGRESS lines (the page says Sending the app… with no percent), so the 30-minute silence limit assumes a big app uploads within that.
 - The admin sees INSTALL only for Apple TVs in the tvOS profile's list being non-empty (the section shows when an Apple TV is registered and enabled); a paired TV that isn't registered can't run the signed app anyway.
 - The installed path calls pymobiledevice3's pieces (userspace tunnel, installation_proxy) instead of its `apps install --remotepairing` command, whose own Bonjour browse fails on the NAS (see F44a).
 - The wording of failures other than ConnectionTerminatedError against a real TV. ApplicationVerificationFailed and the others come from reading pymobiledevice3's source; they were not seen on a TV.
 - tvOS versions other than 26.5.
+
+## F44b1: INSTALL from the live Apps tab (2026-11-28)
+
+Before:
+
+- The live app ran on host networking. The office Apple TV (r/office/tv) was paired with the server (T2).
+- The live server had no small test Apple TV app. Only mutube_updated was there, and it is a big one.
+
+Built a tiny tvOS app on the MacBook (ssh mba) with swiftc only. No Xcode project.
+
+- HelloTV, com.ryha.sideload.tvspike, 5 KB.
+- A 6-line SwiftUI main.swift, built with `xcrun --sdk appletvos swiftc -parse-as-library -target arm64-apple-tvos17.0`.
+- Info.plist written by hand: DTPlatformName appletvos, UIDeviceFamily 3, CFBundleSupportedPlatforms AppleTVOS, MinimumOSVersion 17.0.
+- Zipped as Payload/HelloTV.app.
+- Needs DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer. The SDK is appletvos 26.2.
+
+Installed from the live page:
+
+- Signed in to https://apps.hayde.in as admin. The password came from the NAS .env and was never printed.
+- Uploaded HelloTV on Your IPAs. The live server signed it with the tvOS profile. The Apps tab's Apple TV section showed HelloTV with an INSTALL row for r/office/tv.
+- Pressed INSTALL in headless Chromium (Playwright with /usr/bin/chromium, a 420 px wide page, the admin's cookie).
+- The row's status, from the click:
+  - 0.3 s: Finding r/office/tv…
+  - 4.2 s: Connecting to r/office/tv…
+  - 5.1 s: Sending the app to r/office/tv…
+  - 6.2 s: Installing… 90%
+  - 7.2 s: Installed.
+- The page polls once a second, so the lower percents were never shown. The install itself took about a second.
+
+Checked from the desktop:
+
+- `pymobiledevice3 apps query --remotepairing com.ryha.sideload.tvspike` (11.66.1) showed HelloTV installed, ProfileValidated true, SignerIdentity Apple Distribution (S8NFX3A2LT).
+- `pymobiledevice3 apps uninstall --remotepairing com.ryha.sideload.tvspike`. The query after it returns {}.
+
+Cleanup:
+
+- HelloTV deleted from Your IPAs on the live site. Its IPA and signed copy are gone from the data folder.
+- MacBook build folder removed.
+
+Not verified in this section:
+
+- The page on an iPhone in Safari.
+- A large app. Still only a tiny one.
+- A failure shown on the live page. Only the success path was pressed.
+
+Tried that failed: none.
