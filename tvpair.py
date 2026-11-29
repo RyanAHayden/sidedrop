@@ -305,6 +305,26 @@ def save_paired(data, tv):
         tmp.replace(f)
 
 
+def learn_udid(data, identifier, udid):
+    """B34: keeps the UDID the server read on a later connection (INSTALL) for an Apple TV paired before F47, whose entry has
+    none, so the Paired list can say where it is at Apple. True when the entry changed."""
+    udid = (udid or "").strip()
+    with lock:
+        f = paired_file(data)
+        try:
+            d = json.loads(f.read_text())
+        except (OSError, ValueError):
+            return False
+        t = d.get(identifier)
+        if not udid or not t or t.get("udid") == udid:
+            return False
+        t["udid"] = udid
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(d, indent=1))
+        tmp.replace(f)
+        return True
+
+
 # --- the child process ---
 
 def pair_child(identifier, address, port):

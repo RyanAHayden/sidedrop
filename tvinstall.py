@@ -62,6 +62,7 @@ class Install:
 
     def __init__(self, data, tv, app, ipa):
         self.tv, self.app, self.state, self.percent, self.error, self.at = tv, app, "finding", None, None, time.time()
+        self.data = data
         self.lines = []
         self.proc = subprocess.Popen(child_cmd(tv["identifier"], ipa), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, text=True, env=tvpair.child_env(data))
@@ -84,6 +85,11 @@ class Install:
             self.at = time.time()
             if line.startswith("STEP ") and line[5:] in STEPS:
                 self.state = line[5:]
+            elif line.startswith("UDID ") and line[5:].strip():
+                try:
+                    tvpair.learn_udid(self.data, self.tv["identifier"], line[5:])
+                except OSError as e:
+                    print(f"keeping the UDID of {self.tv['name']} failed: {e}", flush=True)
             elif line.startswith("PROGRESS "):
                 try:
                     self.percent, self.state = max(0, min(100, int(float(line[9:])))), "installing"
@@ -189,6 +195,8 @@ def install_child(identifier, ipa):
 
     async def run():
         async with UserspaceRsdTunnel(provider_factory=provider) as rsd:
+            if rsd.udid:  # B34: the parent keeps it for an Apple TV paired before its UDID was read (F47)
+                print(f"UDID {rsd.udid}", flush=True)
             print("STEP sending", flush=True)  # the upload prints nothing; installation_proxy's PROGRESS lines follow it
             await InstallationProxyService(lockdown=rsd).install_from_local(
                 Path(ipa), handler=lambda p, *a: print(f"PROGRESS {p}", flush=True))
