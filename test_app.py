@@ -699,12 +699,12 @@ t0 = time.monotonic(); html = c.get("/admin").data.decode()
 assert time.monotonic() - t0 < 1, "Manage waited on Apple"
 for p in ("iphones", "signing", "passwords", "invites", "files", "sources", "ifizbox"):
     assert f"href=/admin/{p} data-push" in html, p
-assert html.count("<img class=rico src=\"data:image/svg+xml,%3Csvg") == 10 and "Files for Friends" in html and "App Sources" in html
+assert html.count("<img class=rico src=\"data:image/svg+xml,%3Csvg") == 9 and "Files for Friends" in html and "App Sources" in html
 # F26 Manage: Friends (iPhones N of 100, Invite Friends, Passwords), Signing (Certificate, Profile), Apps (App Sources, Files for Friends,
 # iFizBox), each with its footer; the rows push the same pages as before
 assert re.findall(r"<h3 class=hdr>(\w+)</h3>", html) == ["Friends", "Signing", "Apps"] and re.findall(r'class="g mg2" id=(m\w+)>', html) == ["mFriends", "mSigning", "mApps"]
 grp = lambda g: html[html.index(f"id={g}>"):].split("<p class=ftr>")[0]
-assert re.findall(r"<div>(\w[\w ]*)", grp("mFriends")) == ["iPhones", "Apple TVs", "Invite Friends", "Passwords"] and "<div>iPhones</div><span class=val>1 of 100</span>" in grp("mFriends")
+assert re.findall(r"<div>(\w[\w ]*)", grp("mFriends")) == ["iPhones", "Invite Friends", "Passwords"] and "<div>iPhones</div><span class=val>1 of 100</span>" in grp("mFriends")
 assert re.findall(r"<div>(\w[\w ]*)", grp("mSigning")) == ["Certificate", "Profile"] and "<small>Ad Hoc" in grp("mSigning") and "capabilit" in grp("mSigning")
 assert "<span class=val>1 iPhone</span>" in grp("mSigning") and grp("mSigning").count("href=/admin/signing data-push") == 2
 assert re.findall(r"<div>(\w[\w ]*)", grp("mApps")) == ["App Sources", "Your IPAs", "Files for Friends", "iFizBox"] and "<span class=val>0</span>" in grp("mApps")
@@ -1807,7 +1807,13 @@ assert "Registered. Apple TV apps are being signed for it." in xpage and "Office
 xtv = next(d["id"] for d in x_dev if d["attributes"]["udid"] == TV_A)
 iph = xboss.get("/admin/iphones").data.decode(); assert "Sam iPhone" in iph and "Office TV" not in iph  # iPhones lists iPhones only
 assert "Office TV" not in xboss.get("/admin/devices.json").get_json()["html"] and "Office TV" in xboss.get("/admin/devices.json?kind=tv").get_json()["html"]
-assert re.search(r"Apple TVs</div><span class=val>1 of 100<", xboss.get("/admin").data.decode()) and X.manage_iphone_count() == 1
+assert "/admin/apple-tvs" not in xboss.get("/admin").data.decode() and X.manage_iphone_count() == 1  # F49: no Apple TVs row on Manage
+# F49: Manage Apple TVs is the Pair Apple TV page's row (same URL as the old Manage > Apple TVs); Back goes Pair <- Manage Apple TVs <- a TV
+h = xboss.get("/admin/apple-tvs/pair").data.decode()
+assert '<a class="row mrow" href=/admin/apple-tvs data-push>' in h[h.index("id=tvManage"):] and re.search(r"Manage Apple TVs</div><span class=val>1 of 100<", h)
+assert 'class="bar back" href="/#appletv"' in h and "Pair Apple TV</div>" not in xpage
+assert 'class="bar back" href="/admin/apple-tvs/pair"' in xpage and "<h1>Manage Apple TVs</h1>" in xpage
+assert 'class="bar back" href="/admin/apple-tvs"' in xboss.get(f"/admin/apple-tv/{xtv}").data.decode()
 # a UDID Apple doesn't know as an Apple TV: registered as IPOD, so turned off again and refused; an iPhone's UDID: refused, nothing made
 n = len(x_dev); r = xadd(xboss, FAKE)
 assert "Apple doesn&#39;t know this UDID as an Apple TV (it took it as an iPod touch)" in r.data.decode() and len(x_dev) == n + 1
@@ -1987,7 +1993,6 @@ for u in ("/admin/apple-tvs/pair/find.json", "/admin/apple-tvs/pair/state.json")
     assert xf.get(u).status_code == 403
 assert xf.post("/admin/apple-tvs/pair/start", data={"csrf": fcsrf, "identifier": "PAIR-ID-1"}).status_code == 403
 assert xf.get("/admin/apple-tvs/pair").status_code == 302
-h = xboss.get("/admin/apple-tvs").data.decode(); assert "Pair Apple TV</div><span class=val>0 paired<" in h
 # F45: Settings > Apple TV has the admin's Pair Apple TV row, which opens the Pair page; a friend's has none (checked above)
 h = xboss.get("/apple-tv").data.decode(); assert "Register Apple TV" in h and "Pair Apple TV</div>\n<span class=val>0 paired<" in h
 assert '<a class="row mrow" href=/admin/apple-tvs/pair data-push>' in h[h.index("id=tvPair"):] and h.index("id=tvPair") < h.index("<form")
@@ -2018,7 +2023,7 @@ assert T.keep_host_identifier(p_rec, "OTHER-HOST") == "HOST-AT-PAIRING" and plis
 assert not p_rec.with_suffix(".tmp").exists()
 assert [t["name"] for t in T.paired(X.DATA)] == ["r/office/tv"]
 h = xboss.get("/admin/apple-tvs/pair").data.decode(); assert "r/office/tv" in h and "192.168.0.20" in h and "No Apple TVs paired" not in h
-assert "Pair Apple TV</div><span class=val>1 paired<" in xboss.get("/admin/apple-tvs").data.decode()
+assert "Pair Apple TV</div>\n<span class=val>1 paired<" in xboss.get("/apple-tv").data.decode()
 T.child_cmd = lambda i, a, p: [sys.executable, "-c", "import time; print('PIN?', flush=True); time.sleep(60)"]
 p_slow = T.start(X.DATA, T.find_pairable()[0]); p_wait("pin"); p_slow.at -= T.PAIR_TIMEOUT + 1  # no PIN in time: given up
 p_err = p_wait("failed")["error"]; assert "No PIN came" in p_err and p_slow.proc.wait(10) is not None, p_err

@@ -122,16 +122,16 @@ def failure(lines, name, app="this app"):
         # YouTube's bundle ID: seen on r/office/tv, 2026-11-28); installd won't replace it
         return f"{name} already has {app} from the App Store or another signer. Delete it on the Apple TV, then INSTALL again."
     if "NORECORD" in lines:
-        return f"The server has no pairing record for {name}. Pair it again in Manage › Apple TVs › Pair Apple TV."
+        return f"The server has no pairing record for {name}. Pair it again: Pair Apple TV, below."
     if "NOTFOUND" in lines:
         return f"The server didn't find {name} on the network. Check that it is on, awake and on the same network as the server."
     for key, why in (("ApplicationVerificationFailed", "The Apple TV refused the app's signature. Check that it is registered under "
-                      "Manage › Apple TVs, then wait for the app to be signed again."),
+                      "Pair Apple TV › Manage Apple TVs, then wait for the app to be signed again."),
                      ("DeviceOSVersionTooLow", "The app needs a newer tvOS than this Apple TV has."),
-                     ("PairingError", "The Apple TV refused this server's pairing. Pair it again in Manage › Apple TVs › Pair Apple TV."),
+                     ("PairingError", "The Apple TV refused this server's pairing. Pair it again: Pair Apple TV, below."),
                      # pair-verify refused: pymobiledevice3 names the host by its hostname, so a container renamed since pairing
                      # (or a record from another machine) is turned away like this (seen on the NAS, 2026-11-28)
-                     ("ConnectionTerminatedError", "The Apple TV refused this server's pairing. Pair it again in Manage › Apple TVs › Pair Apple TV."),
+                     ("ConnectionTerminatedError", "The Apple TV refused this server's pairing. Pair it again: Pair Apple TV, below."),
                      ("ConnectionRefused", f"The server couldn't reach {name}. Check that it is on and try again."),
                      ("TimeoutError", f"The server couldn't reach {name}. Check that it is on and try again."),
                      ("unreachable", f"The server couldn't reach {name}. Check that it is on and try again.")):

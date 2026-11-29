@@ -2893,7 +2893,6 @@ MANAGE_MENU = """<style>.cw.ok{background:#e9f8e4;border-color:#9fd18f;color:#2f
 {% elif info %}<a class="cw ok" href=/admin/signing data-push><div><p>Signing works: {{ info.kind }}, App ID {{ app_id }}{{ ' with Push' if prof and prof.push }}</p></div></a>{% endif %}
 <h3 class=hdr>Friends</h3><div class="g mg2" id=mFriends>
 <a class="row mrow" href=/admin/iphones data-push>{{ icon('device') }}<div>iPhones</div><span class=val>{{ n_dev }} of {{ slots }}</span></a>
-<a class="row mrow" href=/admin/apple-tvs data-push>{{ icon('appleTV') }}<div>Apple TVs</div><span class=val>{{ n_tv }} of {{ slots }}</span></a>
 <a class="row mrow" href=/admin/invites data-push>{{ icon('share') }}<div>Invite Friends</div></a>
 <a class="row mrow" href=/admin/passwords data-push>{{ icon('signInKey') }}<div>Passwords</div></a></div>
 <p class=ftr>Who can sign in, and the links that let a friend register one iPhone.</p>
@@ -2919,7 +2918,7 @@ def manage_menu():
     return page(MANAGE_CSS + MANAGE_MENU, back=MORE, title="Manage", cert=cert_status_cached(), n_dev=n_dev, expiry=expiry,
                 info=info, prof=prof, app_id=BUNDLE_ID or (prof and prof["app_id"]) or "not set", slots=SLOTS, ifz_v=ifizbox_served(),
                 n_files=len(shared_files()), n_ipas=len(own_ipas()), n_sources=len(read_sources("mirror-sources.txt")) + len(read_sources("third-party-sources.txt")),
-                icon=row_icon, done=DONE.get(request.args.get("done", "")), err=None, certs=[], n_tv=len(tv_rows(cached_devices()[0])))
+                icon=row_icon, done=DONE.get(request.args.get("done", "")), err=None, certs=[])
 
 
 SPINNER = """<svg class=spin viewBox="0 0 24 24" aria-hidden=true><g stroke="#7f7f7f" stroke-width="2.2" stroke-linecap="round">{% for i in range(12) %}
@@ -3169,8 +3168,6 @@ window.tvSw=function(i){let b=i.closest("[data-devs]"),on=i.checked;
  fetch("/admin/device",{method:"POST",body:f,credentials:"same-origin"}).then(r=>r.json()).then(d=>{if(d.html==null)throw d.error;b.innerHTML=d.html})
   .catch(e=>{i.checked=!on;row.classList.toggle("off",on);alert("Apple didn't answer. Try again in a few minutes."+(e?"\\n\\n"+e:""))}).finally(()=>b.classList.remove("busy"))};
 fetch("/admin/devices.json?kind=tv",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.html!=null)box.innerHTML=d.html}).catch(()=>{})})()</script>
-<div class="g gap"><a class="row mrow" href=/admin/apple-tvs/pair data-push>{{ icon('appleTV') }}<div>Pair Apple TV</div><span class=val>{{ n_paired }} paired</span></a></div>
-<p class=ftr>Pair an Apple TV with this server, so the server can install apps on it.</p>
 <h3 class=hdr>Add Apple TV</h3>""" + TV_FORM + UDID_HOW
 TV_DETAIL = """<div class=g><div class="row kvr"><div>Model</div><span class=val>{{ d.model or 'Unknown' }}</span></div>
 <div class="row kvr"><div>Added</div><span class=val>{{ d.added.strftime('%b %-d, %Y') if d.added else 'Unknown' }}</span></div>
@@ -3206,7 +3203,8 @@ def tv_form_post(may_enable):
 
 @app.route("/admin/apple-tvs", methods=["GET", "POST"])
 def admin_apple_tvs():
-    """Manage > Apple TVs: the Apple TVs at Apple (switches as on iPhones), and the form that registers one by its UDID."""
+    """Pair Apple TV > Manage Apple TVs (F49; was Manage > Apple TVs, same URL): the Apple TVs at Apple (switches as on iPhones),
+    and the form that registers one by its UDID."""
     if r := admin_gate():
         return r
     err = None
@@ -3217,7 +3215,8 @@ def admin_apple_tvs():
             return redirect(f"/admin/apple-tvs?done=tv-{done}")
     else:
         retry_tv_waiting()
-    return admin_page(APPLE_TVS, "Apple TVs", list=tv_list_html(cached_devices()[0], loading=True), action="/admin/apple-tvs", n_paired=len(tvpair.paired(DATA)),
+    return admin_page(APPLE_TVS, "Manage Apple TVs", back=("Pair Apple TV", "/admin/apple-tvs/pair"),
+                      list=tv_list_html(cached_devices()[0], loading=True), action="/admin/apple-tvs",
                       tv_err=err, tv_name=request.form.get("name", "") if err else "", tv_udid=request.form.get("udid", "") if err else "")
 
 
@@ -3228,7 +3227,7 @@ def admin_apple_tv(did):
         return r
     if not re.fullmatch(r"[A-Za-z0-9]{1,40}", did):
         abort(404)
-    err, back = None, ("Apple TVs", "/admin/apple-tvs")
+    err, back = None, ("Manage Apple TVs", "/admin/apple-tvs")
     if request.method == "POST":
         admin_check()
         name = " ".join(request.form.get("name", "").split())
@@ -3243,7 +3242,7 @@ def admin_apple_tv(did):
                 err = f"Apple didn't rename it: {str(e)[:200]}"
     d = next((x for x in device_rows(tv_rows(cached_devices()[0])) if x["id"] == did), None)
     if not d:
-        return admin_page('<p class="c m">This Apple TV isn\'t in the saved list. Go back to Apple TVs to load it from Apple.</p>', "Apple TV",
+        return admin_page('<p class="c m">This Apple TV isn\'t in the saved list. Go back to Manage Apple TVs to load it from Apple.</p>', "Apple TV",
                           back=back, err=err)
     return admin_page(TV_DETAIL, d["name"] or "Apple TV", back=back, d=d, err=err)
 
@@ -3266,6 +3265,8 @@ Remote App and Devices</b> and stay on it. Then find it here, pick it and type t
 <span class=val>{{ t.address }}</span></div>{% endfor %}</div>
 <p class=ftr>Paired with this server. An Apple TV keeps the pairing until it is removed on Remote App and Devices.</p>
 {% else %}<p class=ftr>No Apple TVs paired yet.</p>{% endif %}
+<div class="g gap" id=tvManage><a class="row mrow" href=/admin/apple-tvs data-push>{{ icon('appleTV') }}<div>Manage Apple TVs</div><span class=val>{{ n_tv }} of {{ slots }}</span></a></div>
+<p class=ftr>The Apple TVs registered with Apple: turn one off, rename one, or add one by its UDID.</p>
 <script>(function(){let box=document.getElementById("tvp"),found=box.querySelector("[data-found]"),pin=box.querySelector("[data-pin]"),
  msg=box.querySelector("[data-msg]"),find=box.querySelector("[data-find]"),timer=0,live=false;
 function say(t,bad){msg.hidden=!t;msg.textContent=t||"";msg.className="c"+(bad?" err":"")}
@@ -3303,10 +3304,11 @@ poll()})()</script>"""
 
 @app.get("/admin/apple-tvs/pair")
 def admin_pair_tv():
-    """Manage > Apple TVs > Pair Apple TV: Find, pick an Apple TV, type its PIN; and the Apple TVs paired already."""
+    """Apple TV tab > Pair Apple TV: Find, pick an Apple TV, type its PIN; the Apple TVs paired already; and (F49) the Manage Apple TVs
+    row, which pushes the Apple TVs registered with Apple."""
     if r := admin_gate():
         return r
-    return admin_page(PAIR_TV, "Pair Apple TV", back=("Apple TVs", "/admin/apple-tvs"),
+    return admin_page(PAIR_TV, "Pair Apple TV", back=("Apple TV", "/#appletv"), n_tv=len(tv_rows(cached_devices()[0])), slots=SLOTS,
                       paired=[{**t, "status": paired_tv_status(t)} for t in tvpair.paired(DATA)])
 
 
@@ -3357,7 +3359,7 @@ def admin_pair_tv_pin():
 PAIR_REG = {"registered": "Registered with Apple. Apple TV apps are being signed for it.",
             "already": "Registered with Apple already.",
             "waiting": "Registered. Apple is still adding it, which can take up to a day; its apps are signed once Apple is done.",
-            "noudid": "The server couldn't read its UDID, so it isn't registered with Apple. Add it under Apple TVs with its UDID."}
+            "noudid": "The server couldn't read its UDID, so it isn't registered with Apple. Add it under Manage Apple TVs with its UDID."}
 
 
 def register_paired_tv(tv, udid):

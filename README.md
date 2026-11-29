@@ -133,7 +133,7 @@ Sign in with the admin password instead of the friends' one and **Settings → M
 </p>
 
 **Apple TVs** registers an Apple TV by its UDID (tvOS has no profile or Safari step); friends can do the same on
-Settings → Apple TV, and [docs/apple-tv.md](docs/apple-tv.md) covers pairing and installing apps on one. Manage → Apple TVs → Pair Apple TV pairs an Apple TV on the server's network with the server; the Apps tab then has an INSTALL row per paired Apple TV under each Apple TV app, and the server installs the signed app itself. **iFizBox**
+Settings → Apple TV, and [docs/apple-tv.md](docs/apple-tv.md) covers pairing and installing apps on one. Apple TV tab → Pair Apple TV pairs an Apple TV on the server's network with the server; the Apple TV tab then has an INSTALL row per paired Apple TV under each Apple TV app, and the server installs the signed app itself. **iFizBox**
 edits the sources and settings iFizBox starts with, and Manage warns at the top when the certificate is about to expire
 or can't sign. The details are in [docs/configuration.md](docs/configuration.md#manage-in-more-detail).
 
@@ -169,7 +169,7 @@ Editing the lists on GitHub, `deploy.sh`, and having CI sign new releases right 
 ## Limits
 
 - **100 iPhones** per developer account per membership year. Disabling a device only frees its slot at renewal.
-- **100 Apple TVs** per developer account per membership year, counted apart from iPhones. The server installs Apple TV apps on the Apple TVs paired with it (INSTALL on the Apps tab, admin only); for an Apple TV it can't reach, like a friend's in another house, Download IPA and install it from a computer paired with that TV ([docs/apple-tv.md](docs/apple-tv.md)).
+- **100 Apple TVs** per developer account per membership year, counted apart from iPhones. The server installs Apple TV apps on the Apple TVs paired with it (INSTALL on the Apple TV tab, admin only); for an Apple TV it can't reach, like a friend's in another house, Download IPA and install it from a computer paired with that TV ([docs/apple-tv.md](docs/apple-tv.md)).
 - **One year**: ad hoc apps stop launching when the distribution certificate expires. Make a new one on Manage →
   Signing and everything is signed again.
 - **Developer Mode** must be on, once per phone. Apple documents it only for development-signed apps, but iOS 27

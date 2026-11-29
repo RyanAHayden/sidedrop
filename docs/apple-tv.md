@@ -20,7 +20,7 @@ You need no extra setup. Put a tvOS IPA in `data/apps/`, or list the app in an A
 Info.plist has `DTPlatformName` set to `appletvos`. It is signed once an Apple TV is enabled. With none enabled, it
 isn't signed.
 
-Apple TVs are kept on **Manage → Apple TVs**. There you add one (a name and its UDID), see the list, rename one, or turn
+Apple TVs are kept on **Apple TV tab → Pair Apple TV → Manage Apple TVs**. There you add one (a name and its UDID), see the list, rename one, or turn
 one off. Turning on an Apple TV that was turned off is for the admin only.
 
 Apple TVs go in their own tvOS ad hoc profile, not the iPhones' one. Only tvOS apps are signed with it. The profile is
@@ -72,8 +72,8 @@ Type the UDID as it is read. If SideDrop says it isn't a UDID, check the form fi
 
 Register each Apple TV by its UDID and a name. Apple then registers it with the developer account.
 
-- **The admin** adds it on **Manage → Apple TVs**.
-- **A friend** adds it on **Settings → Apple TV**. The admin doesn't see that page; the admin uses Manage.
+- **The admin** adds it on **Apple TV tab → Pair Apple TV → Manage Apple TVs**.
+- **A friend** adds it on **Settings → Apple TV**. The admin doesn't see that page; the admin uses the Apple TV tab.
 - **A guest from a One iPhone invite** can register one Apple TV the same way.
 
 Apple sets the device class from its own records, so only a real Apple TV's UDID works. A UDID that Apple takes as
@@ -104,7 +104,7 @@ Pair the Apple TV with the server first. This is separate from pairing a compute
 and needs no pymobiledevice3 and no computer:
 
 1. On the Apple TV, open **Settings → Remotes and Devices → Remote App and Devices** and stay there.
-2. On SideDrop, open **Manage → Apple TVs → Pair Apple TV**, tap **Find Apple TVs**, pick the Apple TV, type the PIN it
+2. On SideDrop, open **Apple TV tab → Pair Apple TV**, tap **Find Apple TVs**, pick the Apple TV, type the PIN it
    shows, and tap **Pair**.
 
 Pairing also registers the Apple TV with Apple. The server reads its UDID over the new pairing and registers it the way
@@ -114,7 +114,7 @@ read the UDID, the page says so. Then use the Register Apple TV form with the UD
 The Apple TV must also be on. Finding its UDID by hand still needs a computer (Linux, Windows or Mac, see
 [Find the UDID](#find-the-udid)).
 
-Then, on the Apps tab, each Apple TV app has one **INSTALL** row per paired Apple TV. Tap it. The row shows Finding…,
+Then, on the Apple TV tab, each Apple TV app has one **INSTALL** row per paired Apple TV. Tap it. The row shows Finding…,
 Connecting…, Sending the app… (no percent), Installing… N%, then Installed. or the error. The row is hidden while the app
 shows Signing…. One install runs per Apple TV at a time. An install that is silent for 30 minutes is stopped, since a
 big app's upload prints nothing.
@@ -213,11 +213,11 @@ Not tried:
 - The Apple TV section is missing when there is no tvOS app, when no Apple TV is on (it is still waiting for Apple, or
   was turned off), or when this browser isn't the one that registered the Apple TV.
 - No INSTALL row under an Apple TV app: INSTALL is for the admin only, it needs an Apple TV paired with the server
-  (**Manage → Apple TVs → Pair Apple TV**), and the row is hidden while the app shows Signing…. If the whole Apple TV
+  (**Apple TV tab → Pair Apple TV**), and the row is hidden while the app shows Signing…. If the whole Apple TV
   section is missing, see the point above about the section.
 - INSTALL didn't find the Apple TV (the page says "The server didn't find `<name>` on the network."): check that the
   Apple TV is on, awake and on the same network as the server.
-- INSTALL says "The Apple TV refused this server's pairing.": pair it again in **Manage → Apple TVs → Pair Apple TV**.
+- INSTALL says "The Apple TV refused this server's pairing.": pair it again in **Apple TV tab → Pair Apple TV**.
   The TV must be on **Settings → Remotes and Devices → Remote App and Devices** while pairing.
 - INSTALL says "`<name>` already has `<app>` from the App Store or another signer.": the Apple TV already has an app
   with the same bundle ID, signed by someone else (tvOS reports `MismatchedApplicationIdentifierEntitlement`). This is
