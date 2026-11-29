@@ -2032,7 +2032,9 @@ assert plistlib.loads(p_rec.read_bytes()) == {"private_key": b"k", "addr": "192.
 assert T.keep_host_identifier(p_rec, "OTHER-HOST") == "HOST-AT-PAIRING" and plistlib.loads(p_rec.read_bytes())["host_identifier"] == "HOST-AT-PAIRING"
 assert not p_rec.with_suffix(".tmp").exists()
 assert [t["name"] for t in T.paired(X.DATA)] == ["r/office/tv"]
-h = xboss.get("/admin/apple-tvs/pair").data.decode(); assert "r/office/tv" in h and "192.168.0.20" in h and "No Apple TVs paired" not in h
+h = xboss.get("/admin/apple-tvs/pair").data.decode(); assert "r/office/tv" in h and "No Apple TVs paired" not in h
+# B36: a Paired row is a plain two-line row (name, short status): no address as a .val, no kvr (it held the name to one long line)
+assert "192.168.0.20" not in h and 'class="g tvpl"><div class=row><div>r/office/tv<small>' in h and "kvr" not in h.split("<h3 class=hdr>Paired")[1].split("tvManage")[0]
 assert "Pair Apple TV</div>\n<span class=val>1 paired<" in xboss.get("/apple-tv").data.decode()
 T.child_cmd = lambda i, a, p: [sys.executable, "-c", "import time; print('PIN?', flush=True); time.sleep(60)"]
 p_slow = T.start(X.DATA, T.find_pairable()[0]); p_wait("pin"); p_slow.at -= T.PAIR_TIMEOUT + 1  # no PIN in time: given up
@@ -2164,10 +2166,12 @@ b_old["PAIR-ID-1"] = {k: v for k, v in b_old["PAIR-ID-1"].items() if k not in ("
 T.paired_file(X.DATA).write_text(json.dumps(b_old)); assert T.paired(X.DATA)[0]["name"] == "r/office/tv"
 h = xboss.get("/admin/apple-tvs/pair").data.decode()
 assert "r/office/tv<small>" + X.PAIRED_UNCHECKED + "</small>" in h and "Not registered with Apple" not in h, h[-3000:]
+assert X.PAIRED_UNCHECKED == "Not checked with Apple" and X.PAIRED_UNCHECKED_HOW in h  # B36: short status; the how-to is the footer
 I.child_cmd = lambda ident, ipa: [sys.executable, "-c", I_FAKE.replace('print("STEP sending"', 'print("UDID ' + b_reg["udid"] + '", flush=True); print("STEP sending"'), ident, str(ipa)]
 xboss.post("/tv-install", data={"csrf": xcsrf, "app": "Sofa", "tv": "PAIR-ID-1"}); i_wait("installed")
 assert next(t for t in T.paired(X.DATA) if t["identifier"] == "PAIR-ID-1")["udid"] == b_reg["udid"]
-assert "r/office/tv<small>Registered</small>" in xboss.get("/admin/apple-tvs/pair").data.decode()
+h = xboss.get("/admin/apple-tvs/pair").data.decode()
+assert "r/office/tv<small>Registered</small>" in h and X.PAIRED_UNCHECKED_HOW not in h  # B36: the how-to only while one is unchecked
 assert not T.learn_udid(X.DATA, "NOT-PAIRED", "x") and not T.learn_udid(X.DATA, "PAIR-ID-1", b_reg["udid"])  # unknown or unchanged
 assert "COPY app.py tvpair.py tvinstall.py" in Path("Dockerfile").read_text()
 assert "${PORT}" in Path("Dockerfile").read_text() and "pymobiledevice3==" in Path("requirements.txt").read_text()

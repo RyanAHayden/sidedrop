@@ -2864,6 +2864,7 @@ MANAGE_CSS = """<style>.mg label{display:flex;flex-direction:column;gap:4px;font
 /* a row's value on the right, UITableViewCellStyleValue1's blue-grey */
 .val{flex:none;max-width:60%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--acc)} .dark .val{color:var(--sub)}
 .kvr>div{flex:none!important} .kvr .val{flex:1;max-width:none;text-align:right;white-space:normal;overflow-wrap:anywhere}
+.tvpl small{overflow-wrap:anywhere} /* B36: Pair Apple TV's Paired list: a long status (Apple's error) wraps, never clips */
 .cw{display:flex;gap:10px;align-items:center;margin:0 0 6px;padding:10px 12px;border-radius:9.5px;background:#fff8e1;border:1px solid #e6cf7a;color:#7a4b00;font-size:15px;font-weight:700}
 .cw.bad{background:#fdecec;border-color:#e3a1a1;color:#b00012} .cw>div{flex:1;min-width:0} .cw p{margin:0} .cw p+p{margin-top:6px}
 a.cw:after{content:"";flex:none;width:9px;height:13px;background:var(--chev) center/contain no-repeat} .cw small{display:block;margin-top:4px;font-size:13px;font-weight:400;color:inherit}
@@ -3269,9 +3270,9 @@ Remote App and Devices</b> and stay on it. Then find it here, pick it and type t
 <form class="c mg" data-pin hidden><label>PIN<input name=pin inputmode=numeric pattern="[0-9]{4,8}" maxlength=8 autocomplete=one-time-code
  aria-label=PIN required></label><button>Pair</button><small data-pinfor></small></form>
 <p class=c data-msg hidden></p></div>
-<h3 class=hdr>Paired</h3>{% if paired %}<div class=g>{% for t in paired %}<div class="row kvr"><div>{{ t.name }}<small>{{ t.status }}</small></div>
-<span class=val>{{ t.address }}</span></div>{% endfor %}</div>
-<p class=ftr>Paired with this server. An Apple TV keeps the pairing until it is removed on Remote App and Devices.</p>
+<h3 class=hdr>Paired</h3>{% if paired %}<div class="g tvpl">{% for t in paired %}<div class=row><div>{{ t.name }}<small>{{ t.status }}</small></div></div>{% endfor %}</div>
+<p class=ftr>Paired with this server. An Apple TV keeps the pairing until it is removed on Remote App and Devices.{% if unchecked %}
+{{ unchecked_how }}{% endif %}</p>
 {% else %}<p class=ftr>No Apple TVs paired yet.</p>{% endif %}
 <div class="g gap" id=tvManage><a class="row mrow" href=/admin/apple-tvs data-push>{{ icon('appleTV') }}<div>Manage Apple TVs</div><span class=val>{{ n_tv }} of {{ slots }}</span></a></div>
 <p class=ftr>The Apple TVs registered with Apple: turn one off, rename one, or add one by its UDID.</p>
@@ -3316,8 +3317,9 @@ def admin_pair_tv():
     row, which pushes the Apple TVs registered with Apple."""
     if r := admin_gate():
         return r
+    paired = [{**t, "status": paired_tv_status(t)} for t in tvpair.paired(DATA)]
     return admin_page(PAIR_TV, "Pair Apple TV", back=("Apple TV", "/#appletv"), n_tv=len(tv_rows(cached_devices()[0])), slots=SLOTS,
-                      paired=[{**t, "status": paired_tv_status(t)} for t in tvpair.paired(DATA)])
+                      paired=paired, unchecked=any(t["status"] == PAIRED_UNCHECKED for t in paired), unchecked_how=PAIRED_UNCHECKED_HOW)
 
 
 @app.get("/admin/apple-tvs/pair/find.json")
@@ -3402,7 +3404,8 @@ def paired_tv_status(t):
     return (t.get("reg") or {}).get("words") or "Not registered with Apple"
 
 
-PAIRED_UNCHECKED = "Not checked with Apple yet: INSTALL an app on it, or pair it again, to check"
+PAIRED_UNCHECKED = "Not checked with Apple"  # B36: short, one line; the how-to is the list's footer (PAIRED_UNCHECKED_HOW)
+PAIRED_UNCHECKED_HOW = "To check one that is not checked with Apple, INSTALL an app on it, or pair it again."
 
 
 # --- F44b: the Apps tab's INSTALL on an Apple TV paired with the server: the server installs the signed IPA itself (tvinstall.py,
