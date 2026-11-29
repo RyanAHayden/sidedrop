@@ -42,7 +42,8 @@ through the faked App Store Connect at /admin/apple-tvs (existing tests).
 
 ## Not verified
 
-- The pages on a phone: no screenshots were taken. The layout reuses the existing rows, so the new row looks like the
-  old Manage row, but that is by reading the code.
+- The pages on a real phone. Chromium screenshots at iPhone size (the readme_shots demo data) show the Pair page's
+  Manage Apple TVs row ("0 of 100") with Back "Apple TV", and Manage Apple TVs with Back "Pair Apple TV". They also
+  showed an older bug, filed as B35: the Pair page shows its PIN form and an empty message box before pairing starts.
 - The README screenshots. docs/readme_shots.py was not run, as it needs Apple's UI kit. Its "manage" shot (/admin)
   is from before this change, so a screenshot of Manage may still show an Apple TVs row until it is re-taken.

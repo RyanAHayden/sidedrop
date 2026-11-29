@@ -2439,7 +2439,7 @@ def admin_device():
         raise
     update_cached_device(did, status=status)
     threading.Thread(target=resign_all, daemon=True).start()  # a profile without (or with) it, then every app signed with that
-    if request.form.get("kind") == "tv":  # F40: Manage > Apple TVs' switch
+    if request.form.get("kind") == "tv":  # F40: Manage Apple TVs' switch
         return {"ok": True, "html": tv_list_html(cached_devices()[0])} if request.form.get("json") else redirect("/admin/apple-tvs")
     if request.form.get("json"):
         return {"ok": True, "html": device_list_html(device_rows(tv_rows(cached_devices()[0], tv=False)))}
@@ -2975,7 +2975,7 @@ def admin_devices_json():
         listed, failed = fetch_devices(), None
     except Exception as e:
         listed, failed = cached_devices()[0] or [], str(e)[:200]
-    if request.args.get("kind") == "tv":  # F40: Manage > Apple TVs
+    if request.args.get("kind") == "tv":  # F40: Manage Apple TVs
         return {"ok": not failed, "error": failed, "html": tv_list_html(listed, failed=failed)}
     rows = device_rows(tv_rows(listed, tv=False))
     return {"ok": not failed, "error": failed, "html": device_list_html(rows, failed=failed),
@@ -3021,7 +3021,7 @@ def admin_iphone(did):
 
 
 # --- F40: Apple TVs. tvOS can't install a profile or open Safari, so an Apple TV is registered by its UDID, typed in by the admin
-# (Manage > Apple TVs) or a friend (Settings > Apple TV). Apple registers it as platform IOS and sets deviceClass APPLE_TV from its own
+# (Pair Apple TV > Manage Apple TVs) or a friend (Settings > Apple TV). Apple registers it as platform IOS and sets deviceClass APPLE_TV from its own
 # records of the hardware (F37: a made-up UDID came back IPOD), so only a real Apple TV's UDID is kept. It goes in the tvOS profile (F39).
 
 ROW_ICONS["appleTV"] = ("#55595f", [("e", "M2.4 4.4h19.2v12.8H2.4zM4.2 6.2v9.2h15.6V6.2z"), ("f", "M7.6 19.2h8.8v1.9H7.6z")])
@@ -3247,7 +3247,7 @@ def admin_apple_tv(did):
     return admin_page(TV_DETAIL, d["name"] or "Apple TV", back=back, d=d, err=err)
 
 
-# --- F44a: Manage > Apple TVs > Pair Apple TV. The server finds Apple TVs on Remote App and Devices over Bonjour, and pairs with
+# --- F44a: Apple TV tab > Pair Apple TV. The server finds Apple TVs on Remote App and Devices over Bonjour, and pairs with
 # the one the admin picks, with the PIN the TV shows (tvpair.py: needs host networking, see its docstring). The pairing record is
 # kept in the data folder, for installing apps from the server later.
 import tvpair
@@ -3422,7 +3422,7 @@ def tv_install_state():
     return {"installs": tvinstall.states(), "error": None}
 
 
-APPLE_TV = """{% if is_admin %}{# F45: the admin looked here first for Find; the Pair page is under Manage > Apple TVs #}
+APPLE_TV = """{% if is_admin %}{# F45: the admin looked here first for Find; the Pair page is on the Apple TV tab #}
 <div class=g id=tvPair><a class="row mrow" href=/admin/apple-tvs/pair data-push>{{ row_icon('appleTV') }}<div>Pair Apple TV</div>
 <span class=val>{{ n_paired }} paired</span></a></div>
 <p class=ftr>Pair an Apple TV with this server, so the server can install apps on it.</p><h3 class=hdr>Register Apple TV</h3>{% endif %}
