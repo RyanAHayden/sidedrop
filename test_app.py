@@ -454,7 +454,7 @@ assert "Your certificate, already in it" in html and "10 sources" in html
 # F25: Home's iFizBox card: no "Why iFizBox" footer, the "Recommended" line, a green INSTALL that opens the page and starts the install once
 card = html[html.index("<h3 class=hdr>iFizBox</h3>"):html.index("<h3 class=hdr>Apps</h3>")]
 assert "Why" not in card and "class=ftr" not in card and '<small class=rec>Recommended: get update alerts and install more apps</small>' in card
-assert '<a class="get go" data-app="com.ryha.ifizbox" aria-label="Install com.ryha.ifizbox" href=#ifizbox onclick="return ifzGo(this)">INSTALL</a>' in card
+assert '<a class="get go" id=ifzc data-app="com.ryha.ifizbox" data-title="com.ryha.ifizbox" aria-label="Install com.ryha.ifizbox" href=#ifizbox onclick="return ifzGo(this)">INSTALL</a>' in card
 assert ".get.go{min-width:76px" in html and ".get:before{" in html and "background:var(--greenbtn)" in html, "the green is the INSTALL state's --greenbtn"
 # B3: in dark themes every armed INSTALL keeps white text and the green border: .dark .get.go (0,3,0) outranks .dark .get, which sits after .get.go
 assert ".dark .get.go{color:#fff;border-color:#2f7a17}" in html and ".dark .get.go.is-pressed{border-color:#255e12}" in html
@@ -465,7 +465,14 @@ assert ":where(button:not(.grey,.act,.gbtn,.get,.tile,.bar,.ok,.confin)).is-pres
 assert ".dark button.grey.is-pressed{color:var(--text);border-color:var(--barpe);background:var(--barpress);" in html and ".dark button.grey{" in html
 assert 'addEventListener("pointerdown",e=>{if(e.pointerType!=="mouse"||e.button)return;' in html and 'addEventListener("pointerup",e=>{if(e.pointerType==="mouse")unpress()})' in html
 assert 'addEventListener("hashchange",()=>{if(ifzAuto&&cur=="ifizbox"){ifzAuto=0;ifzRun()}});' in html, "the page runs the install once, off the flag"
-assert 'function ifzGo(c){ifzAuto=1;go("ifizbox");ifzAuto=0;return false}' in html, "the flag is set only for the card's tap; the card stays INSTALL (C2)"
+assert 'function ifzGo(c){if(ifzGot)return ifzOpen();ifzAuto=1;go("ifizbox");ifzAuto=0;return false}' in html, "the flag is set only for the card's tap"
+# F50: once iOS is installing iFizBox (the install poll's stage 2), the card and the page's button say OPEN iFizBox and open ifizbox://;
+# a refreshIn swap of t-apps/t-ifizbox marks them again; the state is only the page's variable (no storage, cookie or server)
+assert "let ifzGot=0;" in html and 'function ifzOpen(){location.href="ifizbox://";return false}' in html
+assert 'if(stage==2){ifzGot=1;ifzMark();' in html and 'if(ifzGot)return ifzOpen();' in html[html.index("function ifzRun()"):][:200]
+assert 'c.textContent="OPEN";c.setAttribute("aria-label","Open "+c.dataset.title)' in html and 'b.textContent="Open "+b.dataset.title' in html
+assert re.search(r'\["t-apps","t-ifizbox"\]\.forEach\([^;]+\);ifzMark\(\);', html), "refreshIn's swap keeps the label"
+assert len(re.findall(r"ifzGot", html)) == 5 and not re.search(r"(localStorage|sessionStorage|cookie)[^;\n]{0,80}ifz(Got|Mark)|ifzGot[^;\n]{0,80}(localStorage|sessionStorage|cookie|fetch)", html)
 # tabs: Apps, iFizBox, Settings (no Feather, no More, no Changes, and no Files tab while there are no files: F14)
 assert re.findall(r"<a href=#(\w+)><svg", html) == ["apps", "ifizbox", "settings"] and "t-feather" not in html and "id=t-files" not in html and "t-changes" not in html
 (tmp / "signed" / "com.ryha.ifizbox.ipa").unlink()

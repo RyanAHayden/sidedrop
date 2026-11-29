@@ -1470,7 +1470,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0} fieldset:disabled{opacity:.55;
 {% if ifz %}<h3 class=hdr>iFizBox</h3><div class="g{{ '' if enrolled else ' locked' }}"><div class="row ifzr">{{ ifz_icon(ifz) }}
 <div>{{ ifz.title }}<span class=ifv>{{ ifz.short }}</span></div><small class=rec>Recommended: get update alerts and install more apps</small>
 {% if enrolled and ifz.name in signing %}<span class="get sgn" aria-label="Signing {{ ifz.title }}">Signing…</span>
-{% elif enrolled %}<a class="get go" data-app="{{ ifz.name }}" aria-label="Install {{ ifz.title }}" href=#ifizbox onclick="return ifzGo(this)">INSTALL</a>
+{% elif enrolled %}<a class="get go" id=ifzc data-app="{{ ifz.name }}" data-title="{{ ifz.title }}" aria-label="Install {{ ifz.title }}" href=#ifizbox onclick="return ifzGo(this)">INSTALL</a>
 {% else %}<a class=get aria-label="Register first" href=#apps onclick="return nudge()">🔒</a>{% endif %}</div></div>{% endif %}
 <h3 class=hdr>Apps</h3>{% if apps %}{{ install_list(apps) }}{% else %}<p class="c m">No apps yet.</p>{% endif %}
 {% if tv_apps %}{# F42: tvOS has no itms-services: the IPA is downloaded and installed from a computer paired with the Apple TV.
@@ -1661,7 +1661,15 @@ function conLine(kind,text){let d=document.createElement("div");d.className="pl 
 function conOpen(){conRun++;conL.replaceChildren(conCur);conCur.hidden=false;conT.textContent="Running";conX.textContent="Cancel";conF.hidden=true;conS.textContent="";con.hidden=false;return conRun}
 function conDone(status,label,action){conT.textContent="Complete";conCur.hidden=true;conS.textContent=status;conX.textContent="Close";conF.textContent=label;conF.onclick=()=>{if(!(action&&action()))conClose()};conF.hidden=false}
 function conClose(){conRun++;con.hidden=true;setTimeout(devMaybe,400)}
-function ifzRun(){let b=document.getElementById("ifzb");if(!b)return nudge();
+/* F50: once iOS is installing iFizBox (stage 2 below), Home's card says OPEN (beside the name: "OPEN iFizBox" didn't fit the card) and
+   this page's button Open iFizBox, and they open it (ifizbox://, the
+   scheme of the import link). Only this variable keeps it, never storage or the server: closing or reloading the page brings INSTALL back. */
+let ifzGot=0;
+function ifzOpen(){location.href="ifizbox://";return false}
+function ifzMark(){if(!ifzGot)return;let c=document.getElementById("ifzc"),b=document.getElementById("ifzb");
+ if(c){c.textContent="OPEN";c.setAttribute("aria-label","Open "+c.dataset.title)}
+ if(b)b.textContent="Open "+b.dataset.title}
+function ifzRun(){let b=document.getElementById("ifzb");if(!b)return nudge();if(ifzGot)return ifzOpen();
  let t=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,"0")).join(""),itms="itms-services://?action=download-manifest&url="+encodeURIComponent(b.dataset.m+"&t="+t);
  location.href=itms;  // first, while Safari still counts this as the tap
  let run=conOpen(),a=b.dataset.title,st=IFZ_STEPS(a),shown=-1,at=0,t0=Date.now();
@@ -1669,7 +1677,7 @@ function ifzRun(){let b=document.getElementById("ifzb");if(!b)return nudge();
  const show=async n=>{while(shown<n&&run==conRun){if(shown>=0){let l=400-(Date.now()-at);if(l>0)await wait(l)}if(run!=conRun)return;shown++;conLine("step",st[shown]);conS.textContent=st[shown];at=Date.now()}};  // each step shows at least 400 ms
  (async()=>{for(;;){if(run!=conRun)return;let s=null;try{s=await(await fetch("/install/"+t,{cache:"no-store"})).json()}catch(e){}
   let stage=s?(s.started?2:s.manifest?1:0):Math.max(shown,0);await show(stage);if(run!=conRun)return;
-  if(stage==2){await wait(400);if(run==conRun)conDone(st[2],"Done");return}
+  if(stage==2){ifzGot=1;ifzMark();await wait(400);if(run==conRun)conDone(st[2],"Done");return}
   if(!(s&&s.started)&&Date.now()-t0>60000){conLine("error","iOS didn't ask for the app. Tap Retry.");conDone("iOS didn't ask for the app.","Retry",()=>{ifzRun();return true});return}
   await wait(500)}})()}
 /* Reload: Cydia's reload bar while sources sync, then the lists swap in place (scroll, the open tab and a pushed page stay). Pull down past the top does the same. */
@@ -1688,7 +1696,7 @@ function refreshIn(loud){return fetch("/",{credentials:"same-origin",cache:"no-s
  let so=window.setup&&!setup.hidden;  // F30: unfolded setup steps stay unfolded through the swap below (the fetched "/" draws them folded)
  if(d.getElementById("t-files"))document.getElementById("t-files").innerHTML=d.getElementById("t-files").innerHTML;
  if(newBuild((d.querySelector("meta[name=build]")||{}).content))return;  // a new deploy: newBuild reloads the whole page
- ["t-apps","t-ifizbox"].forEach(i=>document.getElementById(i).innerHTML=d.getElementById(i).innerHTML);STAMP=+d.getElementById("stamp").dataset.v;if(so)setupOpen(true);
+ ["t-apps","t-ifizbox"].forEach(i=>document.getElementById(i).innerHTML=d.getElementById(i).innerHTML);ifzMark();STAMP=+d.getElementById("stamp").dataset.v;if(so)setupOpen(true);
  try{if(localStorage.sdp)sdpDone()}catch(e){}document.querySelectorAll("input[name=name]").forEach(i=>i.oninput&&i.oninput());
  document.querySelectorAll("[data-invites]").forEach(b=>b.live&&b.live())})  // B12: a pushed Invite Friends follows Reload too
  .catch(e=>{if(!loud)return;if(e=="net")return reloadFail().then(bust);bust()})}  // B8: a tapped Reload never fails silently; the background check (checkNow) stays quiet
@@ -1702,7 +1710,7 @@ addEventListener("hashchange",show);
    as its Install button would. The flag is read once, so coming back to the page later doesn't run it again. */
 let ifzAuto=0;
 addEventListener("hashchange",()=>{if(ifzAuto&&cur=="ifizbox"){ifzAuto=0;ifzRun()}});
-function ifzGo(c){ifzAuto=1;go("ifizbox");ifzAuto=0;return false}
+function ifzGo(c){if(ifzGot)return ifzOpen();ifzAuto=1;go("ifizbox");ifzAuto=0;return false}
 /* check sources in the background (the page no longer waits on it); swap the lists in only if a new build got signed */
 /* and when the Home Screen app comes back: iOS keeps it running for days, so a new deploy (another build) reloads the whole page, not just the lists */
 const BUILD=document.querySelector("meta[name=build]").content;
