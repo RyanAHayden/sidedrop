@@ -3233,7 +3233,7 @@ Remote App and Devices</b> and stay on it. Then find it here, pick it and type t
 <form class="c mg" data-pin hidden><label>PIN<input name=pin inputmode=numeric pattern="[0-9]{4,8}" maxlength=8 autocomplete=one-time-code
  aria-label=PIN required></label><button>Pair</button><small data-pinfor></small></form>
 <p class=c data-msg hidden></p></div>
-<h3 class=hdr>Paired</h3>{% if paired %}<div class=g>{% for t in paired %}<div class="row kvr"><div>{{ t.name }}</div>
+<h3 class=hdr>Paired</h3>{% if paired %}<div class=g>{% for t in paired %}<div class="row kvr"><div>{{ t.name }}<small>{{ t.status }}</small></div>
 <span class=val>{{ t.address }}</span></div>{% endfor %}</div>
 <p class=ftr>Paired with this server. An Apple TV keeps the pairing until it is removed on Remote App and Devices.</p>
 {% else %}<p class=ftr>No Apple TVs paired yet.</p>{% endif %}
@@ -3243,13 +3243,15 @@ function say(t,bad){msg.hidden=!t;msg.textContent=t||"";msg.className="c"+(bad?"
 function post(url,data){let f=new FormData();f.append("csrf",box.dataset.csrf);for(let k in data)f.append(k,data[k]);
  return fetch(url,{method:"POST",body:f,credentials:"same-origin"}).then(r=>r.json())}
 function show(s){clearTimeout(timer);
- if(s.state=="starting"||s.state=="pin"||s.state=="pairing")live=true;
+ if(s.state=="starting"||s.state=="pin"||s.state=="pairing"||s.state=="registering")live=true;
  else if(!live)return; /* a pairing that ended before this page opened: its result isn't shown again */
  pin.hidden=s.state!="pin";
  if(s.state=="pin"){box.querySelector("[data-pinfor]").textContent="The PIN "+s.name+" shows.";say("");pin.querySelector("input").focus()}
  else if(s.state=="starting")say("Asking "+s.name+" to pair…");
  else if(s.state=="pairing")say("Pairing with "+s.name+"…");
- else if(s.state=="paired"){say("Paired with "+s.name+".");setTimeout(()=>location.reload(),1200);return}
+ else if(s.state=="registering")say("Paired with "+s.name+". Registering it with Apple…");
+ else if(s.state=="paired"){let r=s.reg||{};say("Paired with "+s.name+"."+(r.words?" "+r.words:""),r.state=="failed");
+  if(r.state!="failed")setTimeout(()=>location.reload(),r.words?4000:1200);return} /* F47: Apple's error stays on the page */
  else if(s.state=="failed"){say(s.error||"Pairing didn't finish.",true);return}
  else return;
  if(s.state!="pin")timer=setTimeout(poll,1000)}
@@ -3275,7 +3277,8 @@ def admin_pair_tv():
     """Manage > Apple TVs > Pair Apple TV: Find, pick an Apple TV, type its PIN; and the Apple TVs paired already."""
     if r := admin_gate():
         return r
-    return admin_page(PAIR_TV, "Pair Apple TV", back=("Apple TVs", "/admin/apple-tvs"), paired=tvpair.paired(DATA))
+    return admin_page(PAIR_TV, "Pair Apple TV", back=("Apple TVs", "/admin/apple-tvs"),
+                      paired=[{**t, "status": paired_tv_status(t)} for t in tvpair.paired(DATA)])
 
 
 @app.get("/admin/apple-tvs/pair/find.json")
@@ -3318,6 +3321,44 @@ def admin_pair_tv_pin():
         return {"state": "pin", "name": tvpair.state()["name"], "error": None} if tvpair.state()["state"] == "pin" else tvpair.state()
     tvpair.send_pin(pin)
     return tvpair.state()
+
+
+# F47: an Apple TV paired with the server is registered with Apple too (the pairing child reads its UDID), as the Register Apple TV
+# form does; INSTALL fails with ApplicationVerificationFailed on one that is only paired (seen 2026-11-28).
+PAIR_REG = {"registered": "Registered with Apple. Apple TV apps are being signed for it.",
+            "already": "Registered with Apple already.",
+            "waiting": "Registered. Apple is still adding it, which can take up to a day; its apps are signed once Apple is done.",
+            "noudid": "The server couldn't read its UDID, so it isn't registered with Apple. Add it under Apple TVs with its UDID."}
+
+
+def register_paired_tv(tv, udid):
+    """tvpair.register: (state, words) for an Apple TV just paired. One already in the tvOS profile asks Apple nothing."""
+    udid = clean_udid(udid)
+    if not udid:
+        return "failed", PAIR_REG["noudid"]
+    if udid in tv_profile_udids():
+        return "registered", PAIR_REG["already"]
+    try:
+        done = register_apple_tv(udid, tv["name"], may_enable=True)
+    except TVRefused as e:
+        return "failed", str(e)
+    except Exception as e:
+        print(f"registering paired Apple TV {udid} failed: {e}", flush=True)
+        return "failed", f"Apple didn't register it: {str(e)[:200]}"
+    return ("waiting", PAIR_REG["waiting"]) if done == "waiting" else ("registered", PAIR_REG["registered"])
+
+
+tvpair.register = register_paired_tv
+
+
+def paired_tv_status(t):
+    """The Paired list's line for an Apple TV: where it is at Apple now, else what registering it said."""
+    udid = clean_udid(t.get("udid"))  # as the child read it; Apple's records have it cleaned
+    if udid and udid in tv_profile_udids():
+        return "Registered"
+    if udid and udid in load_json(TV_WAITING):
+        return "Apple is still adding it"
+    return (t.get("reg") or {}).get("words") or "Not registered with Apple"
 
 
 # --- F44b: the Apps tab's INSTALL on an Apple TV paired with the server: the server installs the signed IPA itself (tvinstall.py,

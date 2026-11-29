@@ -18,6 +18,11 @@ SERVICE = "_remotepairing-manual-pairing._tcp.local"
 MDNS = ("224.0.0.251", 5353)
 PTR, A, TXT, AAAA, SRV = 12, 1, 16, 28, 33
 PAIR_TIMEOUT = 300  # seconds a pairing may wait for the PIN before it is given up
+UDID_TIMEOUT = 90  # F47: seconds the child may take to read the UDID of a TV it just paired with
+
+# F47: app.py sets this to register(tv, udid) -> (state, words): state "registered", "waiting" or "failed", words for the pair
+# page. It is called once a pairing ends with the TV's UDID (None when the child couldn't read it).
+register = None
 
 
 # --- the mDNS query (legacy unicast) ---
@@ -157,11 +162,12 @@ def child_env(data):
 
 
 class Pairing:
-    """The one pairing in progress: state starting -> pin (the TV shows a PIN) -> pairing -> paired, or failed (error)."""
+    """The one pairing in progress: state starting -> pin (the TV shows a PIN) -> pairing -> registering (F47: paired; the child
+    reads its UDID, then it is registered with Apple) -> paired (reg: what registering gave), or failed (error)."""
 
     def __init__(self, data, tv):
         self.data, self.tv, self.state, self.error, self.at = Path(data), tv, "starting", None, time.time()
-        self.lines = []
+        self.lines, self.reg = [], None
         self.proc = subprocess.Popen(child_cmd(tv["identifier"], tv["address"], tv["port"]), stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=child_env(self.data))
         threading.Thread(target=self.read, daemon=True).start()
@@ -172,6 +178,9 @@ class Pairing:
         (PAIR_TIMEOUT from the PIN), whether or not anyone is looking at the page."""
         while self.proc.poll() is None:
             if time.time() - self.at > PAIR_TIMEOUT:
+                if self.state == "registering":  # paired already: only the UDID read is stopped, read() finishes the pairing
+                    self.cancel()
+                    return
                 self.cancel("No PIN came in 5 minutes, so pairing stopped. Try again." if self.state in ("starting", "pin")
                             else "The Apple TV didn't finish pairing in 5 minutes. Try again.")
                 return  # F44b: poll() can stay None after the kill (read() holds the wait), and a second cancel overwrote the error
@@ -184,13 +193,29 @@ class Pairing:
                 self.state = "pin"
             elif line:
                 self.lines = (self.lines + [line])[-20:]
+                if line == "PAIRED" and self.state != "failed":
+                    self.state, self.at = "registering", time.time()
         code = self.proc.wait()
-        if code == 0 and "PAIRED" in self.lines:
-            save_paired(self.data, self.tv)
-            self.state = "paired"
+        if "PAIRED" in self.lines and self.state != "failed":  # F47: the record is saved before PAIRED, whatever the UDID read did
+            self.finish(udid_from(self.lines))
         elif self.state != "failed":
             self.error = self.error or failure(self.lines)
             self.state = "failed"
+
+    def finish(self, udid):
+        """F47: the pairing is done: registers the TV with Apple by its UDID (register, set by app.py) and keeps both."""
+        self.state = "registering"
+        udid = udid or next((t.get("udid") for t in paired(self.data) if t["identifier"] == self.tv["identifier"]), None)  # paired before
+        if not udid:
+            print(f"pairing {self.tv['name']}: no UDID read: {' | '.join(self.lines[-6:])}", flush=True)
+        try:
+            reg = register(self.tv, udid) if register else None
+        except Exception as e:  # the pairing stands; the page says what registering said
+            print(f"registering paired {self.tv['name']} failed: {e}", flush=True)
+            reg = ("failed", f"Apple didn't register it: {str(e)[:200]}")
+        self.reg = {"state": reg[0], "words": reg[1]} if reg else None
+        save_paired(self.data, {**self.tv, "udid": udid, **({"reg": self.reg} if self.reg else {})})
+        self.state = "paired"
 
     def pin(self, pin):
         if self.state != "pin":
@@ -205,11 +230,17 @@ class Pairing:
 
     def cancel(self, why=None):
         if self.proc.poll() is None:
-            self.error, self.state = why, "failed"
+            if self.state != "registering":  # F47: paired already: read() still keeps and registers it
+                self.error, self.state = why, "failed"
             self.proc.kill()
 
     def view(self):
-        return {"state": self.state, "name": self.tv["name"], "error": self.error}
+        return {"state": self.state, "name": self.tv["name"], "error": self.error, "reg": self.reg}
+
+
+def udid_from(lines):
+    """The UDID the child printed (UDID <udid>), or None."""
+    return next((ln[5:].strip() for ln in reversed(lines) if ln.startswith("UDID ") and ln[5:].strip()), None)
 
 
 def failure(lines):
@@ -240,7 +271,7 @@ def start(data, tv):
 
 def state():
     p = current.get("p")
-    return p.view() if p else {"state": "none", "name": None, "error": None}
+    return p.view() if p else {"state": "none", "name": None, "error": None, "reg": None}
 
 
 def send_pin(pin):
@@ -301,6 +332,38 @@ def pair_child(identifier, address, port):
     service = asyncio.run(run())
     keep_host_identifier(service.pair_record_path, service.identifier)
     print("PAIRED", flush=True)
+    try:  # F47: the UDID, for registering the TV with Apple; the pairing stands without it
+        print(f"UDID {read_udid(identifier)}", flush=True)
+    except BaseException as e:
+        print(f"NOUDID {type(e).__name__}: {e}"[:300], flush=True)
+
+
+def read_udid(identifier):
+    """F47: the UniqueDeviceID of the Apple TV just paired (record remote_<identifier>), over the new pairing: the TV is found on
+    _remotepairing._tcp as INSTALL finds it (tvinstall.py), and RemoteXPC's handshake in the tunnel carries the UDID."""
+    import asyncio, plistlib
+    import tvinstall
+    from pymobiledevice3.common import get_home_folder
+    from pymobiledevice3.remote import tunnel_service
+    from pymobiledevice3.remote.userspace_tunnel import TunnelProvider, UserspaceRsdTunnel
+
+    alt_irk = plistlib.loads((get_home_folder() / f"remote_{identifier}.plist").read_bytes()).get(tunnel_service.PEER_ALT_IRK_KEY)
+    tv = None
+    for _ in range(5):  # the TV may take a moment to advertise _remotepairing._tcp after pairing
+        if tv := tvinstall.match(tvinstall.find_remotepairing(), alt_irk):
+            break
+    if not tv:
+        raise LookupError("the Apple TV isn't on _remotepairing._tcp")
+
+    async def provider():
+        return TunnelProvider(await tunnel_service.create_core_device_tunnel_service_using_remotepairing(
+            identifier, tv["address"], tv["port"]))
+
+    async def run():
+        async with UserspaceRsdTunnel(provider_factory=provider) as rsd:
+            return rsd.udid or await rsd.get_value(key="UniqueDeviceID")  # lockdown's answer, should the handshake lack it
+
+    return asyncio.run(asyncio.wait_for(run(), UDID_TIMEOUT))
 
 
 def keep_host_identifier(record, host_id):

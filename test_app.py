@@ -2020,6 +2020,44 @@ assert p_slow.proc.poll() is not None and "didn't finish pairing" in p_wait("fai
 assert "else if(!live)return" in xboss.get("/admin/apple-tvs/pair").data.decode()  # a pairing that ended before isn't shown again (no reload loop)
 T.find_pairable = lambda timeout=3.0: (_ for _ in ()).throw(OSError("Network is unreachable"))
 assert "couldn't look for Apple TVs" in xboss.get("/admin/apple-tvs/pair/find.json").get_json()["error"]
+# F47: a pairing also registers the Apple TV with Apple by the UDID the child read over the new pairing (UDID <udid>), once:
+# pairing it again asks Apple nothing. A child that couldn't read it (NOUDID) still pairs, and the page says it isn't registered.
+TV_P, p_before = "00008110-0022446688AACCEE", T.paired_file(X.DATA).read_text()
+x_real[TV_P], X.asc, x_calls[:], X.SLOTS = "APPLE_TV", x_asc, [], 200  # the 100 slots were filled above
+p_udid = lambda out: [sys.executable, "-c", "print('PIN?', flush=True); input(); print('PAIRED', flush=True); print(%r, flush=True)" % out]
+p_tv = {"name": "Den TV", "identifier": "PAIR-ID-2", "address": "192.168.0.21", "port": 49154}
+T.child_cmd = lambda i, a, p: p_udid("NOUDID LookupError: the Apple TV isn't on _remotepairing._tcp")
+T.start(X.DATA, p_tv); p_wait("pin"); T.send_pin("4711")
+s = p_wait("paired"); assert s["reg"]["state"] == "failed" and "couldn't read its UDID" in s["reg"]["words"] and not x_calls, s
+h = xboss.get("/admin/apple-tvs/pair").data.decode(); assert "Den TV<small>The server couldn&#39;t read its UDID" in h, h[-3000:]
+assert "if(r.state!=\"failed\")setTimeout" in h  # Apple's error stays on the page, no reload
+T.child_cmd = lambda i, a, p: p_udid("UDID " + TV_P.lower())
+x_signs[:] = []
+T.start(X.DATA, p_tv); p_wait("pin"); T.send_pin("4711")
+s = p_wait("paired"); assert s["reg"] == {"state": "registered", "words": X.PAIR_REG["registered"]}, s
+assert [c for c in x_calls if c[0] == "POST"] == [("POST", "/devices", {"json": {"data": {"type": "devices", "attributes": {
+    "name": "Den TV", "udid": TV_P, "platform": "IOS"}}}})] and TV_P in X.tv_profile_udids() and x_signs == [1]
+assert next(t for t in T.paired(X.DATA) if t["identifier"] == "PAIR-ID-2")["udid"] == TV_P.lower()
+assert "Den TV<small>Registered</small>" in xboss.get("/admin/apple-tvs/pair").data.decode()
+x_calls[:] = []
+T.start(X.DATA, p_tv); p_wait("pin"); T.send_pin("4711")  # paired again: already registered, so Apple isn't asked
+s = p_wait("paired"); assert s["reg"] == {"state": "registered", "words": X.PAIR_REG["already"]} and x_calls == [] and x_signs == [1], s
+T.child_cmd = lambda i, a, p: p_udid("NOUDID TimeoutError")  # the UDID kept from the first pairing still counts
+T.start(X.DATA, p_tv); p_wait("pin"); T.send_pin("4711")
+assert p_wait("paired")["reg"]["words"] == X.PAIR_REG["already"] and x_calls == []
+x_new[0] = "PROCESSING"; x_real["d" * 40] = "APPLE_TV"  # Apple still adding it
+T.child_cmd = lambda i, a, p: p_udid("UDID " + "D" * 40)
+T.start(X.DATA, dict(p_tv, identifier="PAIR-ID-3", name="Loft TV")); p_wait("pin"); T.send_pin("4711")
+assert p_wait("paired")["reg"]["state"] == "waiting" and "d" * 40 in X.load_json(X.TV_WAITING)
+assert "Loft TV<small>Apple is still adding it</small>" in xboss.get("/admin/apple-tvs/pair").data.decode()
+x_new[0] = "ENABLED"
+X.asc = lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("App Store Connect POST /devices: 409"))
+T.child_cmd = lambda i, a, p: p_udid("UDID " + "e" * 40)
+T.start(X.DATA, dict(p_tv, identifier="PAIR-ID-4", name="Attic TV")); p_wait("pin"); T.send_pin("4711")
+s = p_wait("paired"); assert s["reg"]["state"] == "failed" and "409" in s["reg"]["words"], s
+X.asc = x_asc
+assert T.udid_from(["PAIRED", "found at x", "UDID abc"]) == "abc" and T.udid_from(["PAIRED", "NOUDID x"]) is None
+X.SLOTS = 100; T.paired_file(X.DATA).write_text(p_before)  # F44b below installs on r/office/tv, the one paired Apple TV
 assert "COPY app.py tvpair.py" in Path("Dockerfile").read_text() and "network_mode: host" in Path("compose.yaml").read_text()
 # F44b: INSTALL on the Apps tab's Apple TV section, per app and per Apple TV paired with the server (r/office/tv, paired above).
 # The TV is found on _remotepairing._tcp and its record matched by authTag; the install child is a fake that prints its steps.

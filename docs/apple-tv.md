@@ -107,8 +107,12 @@ and needs no pymobiledevice3 and no computer:
 2. On SideDrop, open **Manage → Apple TVs → Pair Apple TV**, tap **Find Apple TVs**, pick the Apple TV, type the PIN it
    shows, and tap **Pair**.
 
-The Apple TV must also be registered and on (see [Register it](#register-it)). Finding its UDID still needs a computer
-(Linux, Windows or Mac, see [Find the UDID](#find-the-udid)).
+Pairing also registers the Apple TV with Apple. The server reads its UDID over the new pairing and registers it the way
+the Register Apple TV form does, so there is no separate **Register** step. The Pair page then shows **Registered**,
+**Apple is still adding it**, or Apple's error, and the Paired list shows each Apple TV's status. If the server can't
+read the UDID, the page says so. Then use the Register Apple TV form with the UDID (see [Find the UDID](#find-the-udid)).
+The Apple TV must also be on. Finding its UDID by hand still needs a computer (Linux, Windows or Mac, see
+[Find the UDID](#find-the-udid)).
 
 Then, on the Apps tab, each Apple TV app has one **INSTALL** row per paired Apple TV. Tap it. The row shows Finding…,
 Connecting…, Sending the app… (no percent), Installing… N%, then Installed. or the error. The row is hidden while the app
