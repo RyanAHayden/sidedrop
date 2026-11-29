@@ -1284,7 +1284,8 @@ If they sent you an invite link, open it again: it signs you in with no password
     third = [a for a in third if a not in tv_apps]
     apps = [a for a in apps if a not in third and a not in ifizbox and a not in tv_apps]
     my_tvs = my_apple_tvs() if tv_apps else []
-    ifz = ifizbox[0] if ifizbox else None
+    tv_paired = tvpair.paired(DATA) if is_admin() else []  # F48: the Apple TV tab's INSTALL rows and Pair Apple TV count
+    ifz =ifizbox[0] if ifizbox else None
     resp = make_response(page("""<style>
 .splash{display:flex;align-items:center;gap:14px;padding:2px 6px 4px} .splash img{width:76px;height:76px;flex:none;border-radius:15px;box-shadow:0 3px 6px rgba(0,0,0,.45)}
 .splash h2{font-size:23px;font-weight:400;letter-spacing:-.3px;line-height:1.15;text-shadow:var(--emboss)} .splash p{margin:3px 0 0;font-size:16px;text-shadow:var(--emboss)}
@@ -1393,7 +1394,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0} fieldset:disabled{opacity:.55;
 .dark .sw i:before{background:var(--swon)} .dark .sw .k{background:var(--swknob);border-color:var(--baredge)}
 /* Cydia tab bar: 3pt + 44pt tabs + 2pt, then the home indicator's area. --tabh, in CSS (not measured once by script, before iOS has applied
    the safe area), so the reload bar and pushed pages always sit right on top of it */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;height:var(--tabh);box-sizing:border-box;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;  /* one column a tab: 3, or 4 with Files */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;height:var(--tabh);box-sizing:border-box;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;  /* one column a tab: 3, 4 with Files or the admin's Apple TV, 5 with both */
  padding:0 max(2px,env(safe-area-inset-right)) calc(2px + env(safe-area-inset-bottom)) max(2px,env(safe-area-inset-left));
  background:linear-gradient(rgba(0,0,0,.7),rgba(0,0,0,.7)) top/100% 1px no-repeat,linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)) 0 1px/100% 1px no-repeat,linear-gradient(#2f2f2f,#151515 49.5%,#000 49.5%) 0 1px/100% 48px no-repeat,#000}
 .tabs:before{content:"";position:absolute;left:0;right:0;bottom:100%;height:2.5px;pointer-events:none;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.18))}
@@ -1472,17 +1473,39 @@ fieldset{border:0;margin:0;padding:0;min-width:0} fieldset:disabled{opacity:.55;
 {% elif enrolled %}<a class="get go" data-app="{{ ifz.name }}" aria-label="Install {{ ifz.title }}" href=#ifizbox onclick="return ifzGo(this)">INSTALL</a>
 {% else %}<a class=get aria-label="Register first" href=#apps onclick="return nudge()">🔒</a>{% endif %}</div></div>{% endif %}
 <h3 class=hdr>Apps</h3>{% if apps %}{{ install_list(apps) }}{% else %}<p class="c m">No apps yet.</p>{% endif %}
-{% if tv_apps %}{# F42: tvOS has no itms-services: the IPA is downloaded and installed from a computer paired with the Apple TV #}
+{% if tv_apps %}{# F42: tvOS has no itms-services: the IPA is downloaded and installed from a computer paired with the Apple TV.
+   F48: a friend's and an invite guest's only; the admin's Apple TV apps are on the Apple TV tab #}
+<h3 class=hdr id=tvapps>Apple TV</h3><div class=g>{% for a in tv_apps %}
+<div class=row>{{ ifz_icon(a) }}<div>{{ a.title }}<small>Version {{ a.short }}</small></div>{% if a.name in signing %}<span class="get sgn" aria-label="Signing {{ a.title }}">Signing…</span>
+{% else %}<a class="get blue" href="{{ tvdl(a.name) }}" download="{{ a.name }}.ipa" aria-label="Download {{ a.title }}">DOWNLOAD IPA</a>{% endif %}</div>
+{% endfor %}</div>
+<p class=ftr>Download the IPA on a computer paired with your Apple TV, and install it from there (pymobiledevice3 or Xcode).</p>{% endif %}
+{% if third %}<h3 class=hdr>Third-party apps</h3>{{ install_list(third) }}<p class=ftr>Made by other people, mirrored from their sources.</p>{% endif %}
+{{ vfoot }}
+</section>
+{% if is_admin %}<section class=page id=t-appletv data-title="Apple TV">{# F48: the admin's Apple TV tab: Add IPA, the Apple TV apps with an
+   INSTALL row per Apple TV paired with the server (F44b), then Pair Apple TV #}
 <style>.tvc{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 20px} .tvc+.tvc{border-top:1px dashed #d4d9df} .tvc>div{flex:1;min-width:0}
-.tvc small{display:block} .tvc small.err{color:#c22424}</style>
-{# F44b: the admin's Apple TVs paired with the server (Pair Apple TV) get an INSTALL row each: the server installs the signed IPA #}
-<h3 class=hdr id=tvapps>Apple TV</h3><div class=g{% if tv_paired %} id=tvi data-csrf="{{ tv_csrf }}"{% endif %}>{% for a in tv_apps %}
+.tvc small{display:block} .tvc small.err{color:#c22424} #tvup small{display:block;margin-top:6px} #tvup small.err{color:#c22424}</style>
+<h3 class=hdr id=tvadd>Add IPA</h3><form class="c mg" id=tvup method=post action=/admin/apps enctype=multipart/form-data data-csrf="{{ tv_csrf }}">
+<input type=hidden name=csrf value="{{ tv_csrf }}"><input type=file name=files id=tvf accept=".ipa" class=vh onchange="tvUp(this)">
+<label class="b grey" for=tvf id=tvfl>Choose IPA</label><noscript><button>Upload</button></noscript>
+<small id=tvfs>Signed at once: an Apple TV app is listed here, an iPhone app on the Apps tab. Manage › Your IPAs lists them all.</small></form>
+<script>function tvUp(i){let f=i.files[0],s=document.getElementById("tvfs"),l=document.getElementById("tvfl");if(!f)return;let d=new FormData();
+ d.append("csrf",i.form.dataset.csrf);d.append("json","1");d.append("files",f,f.name);i.value="";i.disabled=true;s.className="";
+ let x=new XMLHttpRequest();x.open("POST","/admin/apps");x.withCredentials=true;
+ x.upload.onprogress=e=>{if(e.total)l.textContent="Uploading "+Math.floor(100*e.loaded/e.total)+"%…"};
+ x.onload=()=>{let r=null;try{r=JSON.parse(x.responseText)}catch(e){}
+  if(x.status==200&&r&&r.name){l.textContent="Signing…";s.textContent="Uploaded "+r.name+".";return setTimeout(()=>location.reload(),1500)}
+  i.disabled=false;l.textContent="Choose IPA";s.className="err";s.textContent=r&&r.error||(x.status==403?"Signed out of Manage. Reload, then try again.":x.status==413?"Too big for the server.":"Upload failed (HTTP "+x.status+").")};
+ x.onerror=()=>{i.disabled=false;l.textContent="Choose IPA";s.className="err";s.textContent="Couldn't reach SideDrop. Check the connection, then try again."};x.send(d)}</script>
+<h3 class=hdr id=tvtab>Apple TV Apps</h3>{% if tv_tab %}<div class=g{% if tv_paired %} id=tvi data-csrf="{{ tv_csrf }}"{% endif %}>{% for a in tv_tab %}
 <div class=row>{{ ifz_icon(a) }}<div>{{ a.title }}<small>Version {{ a.short }}</small></div>{% if a.name in signing %}<span class="get sgn" aria-label="Signing {{ a.title }}">Signing…</span>
 {% else %}<a class="get blue" href="{{ tvdl(a.name) }}" download="{{ a.name }}.ipa" aria-label="Download {{ a.title }}">DOWNLOAD IPA</a>{% endif %}</div>
 {% if a.name not in signing %}{% for t in tv_paired %}<div class=tvc data-app="{{ a.name }}" data-tv="{{ t.identifier }}"><div>{{ t.name }}<small></small></div>
 <button type=button class="get blue" data-go aria-label="Install {{ a.title }} on {{ t.name }}">INSTALL</button></div>{% endfor %}{% endif %}
-{% endfor %}</div>
-{% if tv_paired %}<p class=ftr>INSTALL sends the app from the server to an Apple TV paired with it. For an Apple TV the server can't reach, like a friend's
+{% endfor %}</div>{% else %}<p class="c m">No Apple TV apps yet. Add an IPA built for tvOS above.</p>{% endif %}
+{% if tv_tab and tv_paired %}<p class=ftr>INSTALL sends the app from the server to an Apple TV paired with it. For an Apple TV the server can't reach, like a friend's
 in another house, use DOWNLOAD IPA and install it from a computer paired with that Apple TV.</p>
 <script>(function(){let box=document.getElementById("tvi"),timer=0,steps=["finding","connecting","sending","installing"];
 function text(s){return s.state=="finding"?"Finding "+s.tv+"…":s.state=="connecting"?"Connecting to "+s.tv+"…":s.state=="sending"?"Sending the app to "+s.tv+"…":
@@ -1497,11 +1520,12 @@ box.addEventListener("click",e=>{let b=e.target.closest("button[data-go]");if(!b
  fetch("/tv-install",{method:"POST",body:f,credentials:"same-origin"}).then(r=>r.json()).then(d=>{if(!d.error)return show(d);let st=r.querySelector("small");st.textContent=d.error;st.className="err";b.disabled=false})
  .catch(()=>{b.disabled=false})});
 poll()})()</script>
-{% else %}<p class=ftr>Download the IPA on a computer paired with your Apple TV, and install it from there (pymobiledevice3 or Xcode).
-{% if is_admin %}Pair an Apple TV with the server in Manage › Apple TVs to install from here instead.{% endif %}</p>{% endif %}{% endif %}
-{% if third %}<h3 class=hdr>Third-party apps</h3>{{ install_list(third) }}<p class=ftr>Made by other people, mirrored from their sources.</p>{% endif %}
+{% elif tv_tab %}<p class=ftr>No Apple TV is paired with the server yet: pair one below to install from here, or use DOWNLOAD IPA on a computer paired with your Apple TV.</p>{% endif %}
+<div class="g grp sg" id=tvPairTab><a class="row mrow" href=/admin/apple-tvs/pair data-push>{{ row_icon('appleTV') }}<div>Pair Apple TV</div>
+<span class=val>{{ n_paired }} paired</span></a></div>
+<p class=ftr>Pair an Apple TV with this server, so the server can install apps on it.</p>
 {{ vfoot }}
-</section>
+</section>{% endif %}
 {% if files %}<section class=page id=t-files data-title=Files>{# target=_blank: in the Home Screen app a file link opened a blank Quick Look page; Safari downloads it #}
 <h3 class=hdr>Files</h3><div class=g>{% for f in files %}<a class=row href="{{ fdl(f) }}" target=_blank download><div>{{ f.name }}<small>{{ f.stat().st_size|filesizeformat }}</small></div></a>{% endfor %}</div>
 <p class=ftr>The links work without signing in for 7 days, so wget and curl can use them.</p>
@@ -1536,8 +1560,11 @@ poll()})()</script>
 {% if stats and stats[1] %}<div class="row irow">{{ row_icon('calendar') }}<div>Apps Work Until</div><span class=val>{{ stats[1].strftime('%b %-d, %Y') }}</span></div>{% endif %}</div>
 <p class=ftr>{% if enrolled %}Every app on the Apps tab can install on this iPhone.{% else %}Register this iPhone on the Apps tab, then every app there can install on it.{% endif %}</p>
 {# F40: a friend's way to register an Apple TV. F45: the admin has it too, as the page has their Pair Apple TV row #}
-<div class="g grp sg" id=sTV><a class="row mrow" href=/apple-tv data-push>{{ row_icon('appleTV') }}<div>Apple TV</div></a></div>
-<p class=ftr>Register an Apple TV by its UDID, so Apple TV apps can install on it.{% if is_admin %} Pair one with the server there too.{% endif %}</p>
+{# F48: the admin's row opens the Apple TV tab (a shortcut); a friend's pushes the register-by-UDID page #}
+{% if is_admin %}<div class="g grp sg" id=sTV><a class="row mrow" href=#appletv onclick="go('appletv');return false">{{ row_icon('appleTV') }}<div>Apple TV</div></a></div>
+<p class=ftr>Add Apple TV apps, install them on the Apple TVs paired with the server, and pair one.</p>
+{% else %}<div class="g grp sg" id=sTV><a class="row mrow" href=/apple-tv data-push>{{ row_icon('appleTV') }}<div>Apple TV</div></a></div>
+<p class=ftr>Register an Apple TV by its UDID, so Apple TV apps can install on it.</p>{% endif %}
 {% if is_admin %}<h3 class=hdr>Admin Settings</h3><div class="g sg" id=sManage><a class="row mrow" href=/admin data-push>{{ row_icon('manage') }}<div>Manage</div></a>
 <a class="row mrow" href=/admin/invites data-push id=shareRow>{{ row_icon('share') }}<div>Share</div></a></div>{% endif %}
 <h3 class=hdr>Preferences</h3><div class="g sg" id=sTheme><a class="row mrow" href=/theme data-push>{{ row_icon('theme') }}<div>Theme</div><span class=val id=themeV>{{ theme_name }}</span></a></div>
@@ -1576,6 +1603,7 @@ themeVal();addEventListener("popstate",themeVal);addEventListener("pageshow",the
 <a href=#apps><svg viewBox="0 0 30 30"><path d="M4 4h9v9H4zm13 0h9v9h-9zM4 17h9v9H4zm13 0h9v9h-9z"/></svg>Apps</a>
 <a href=#ifizbox><svg viewBox="0 0 30 30"><path d="M15 3l11 5.5-11 5.5L4 8.5zM4 10.7l10 5v11.1l-10-5zM16 15.7l10-5v11.1l-10 5z"/></svg>iFizBox</a>
 {% if files %}<a href=#files><svg viewBox="0 0 30 30"><path d="M3 8a1.5 1.5 0 0 1 1.5-1.5h7.2l2.6 3h11.2A1.5 1.5 0 0 1 27 11v13.5a1.5 1.5 0 0 1-1.5 1.5h-21A1.5 1.5 0 0 1 3 24.5z"/></svg>Files</a>{% endif %}
+{% if is_admin %}<a href=#appletv><svg viewBox="0 0 30 30"><path d="M4.5 5h21A1.5 1.5 0 0 1 27 6.5v13a1.5 1.5 0 0 1-1.5 1.5h-21A1.5 1.5 0 0 1 3 19.5v-13A1.5 1.5 0 0 1 4.5 5zM9 23.5h12v2H9z"/></svg>Apple TV</a>{% endif %}{# F48: the admin's only; 5 tabs at most #}
 <a href=#settings><svg viewBox="0 0 30 30"><path fill-rule=evenodd d="M15 7.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15zm0 4.3a3.2 3.2 0 1 1 0 6.4a3.2 3.2 0 1 1 0-6.4z"/>{% for r in range(0, 360, 45) %}<rect x="12.8" y="3" width="4.4" height="6" rx="1" transform="rotate({{ r }} 15 15)"/>{% endfor %}</svg>Settings</a></nav>
 <svg width=0 height=0 style="position:absolute" aria-hidden=true><linearGradient id=taboff x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#9d9d9d"/><stop offset=1 stop-color="#595959"/></linearGradient><linearGradient id=tabglow x1=.37 y1=0 x2=.63 y2=1><stop offset=0 stop-color="#d9e5f9"/><stop offset=.473 stop-color="#77b5eb"/><stop offset=.488 stop-color="#0091e5"/><stop offset=1 stop-color="#0fbff7"/></linearGradient></svg>
 <script>
@@ -1720,7 +1748,8 @@ function firstRunGo(ok){let b=frNext;frNext=null;firstRun.hidden=true;if(!ok)ret
  if(b){if(b.dataset.arm)b.classList.add("go");b.click()}}  // an armed GET installs on click
 show();
 addEventListener("pageshow",()=>{document.querySelectorAll("input[name=name]").forEach(i=>i.oninput());theme();if(window.themeMarks)themeMarks()});  // themeMarks exists only once Settings > Theme was pushed
-</script>""", error=error, enrolled=enrolled, signing=signing, stamp=signed_stamp(), admin_on=admin_enabled(), waiting=waiting, open_setup=not enrolled and (waiting or request.args.get("go") == "setup"), just_enrolled=enrolled and bool(request.args.get("enrolled")) and request.cookies.get("device") != tok, apps=apps, ifz=ifz, third=third, tv_apps=tv_apps if my_tvs else [], tvdl=tv_download_url, tv_paired=tvpair.paired(DATA) if tv_apps and my_tvs and is_admin() else [],
+</script>""", error=error, enrolled=enrolled, signing=signing, stamp=signed_stamp(), admin_on=admin_enabled(), waiting=waiting, open_setup=not enrolled and (waiting or request.args.get("go") == "setup"), just_enrolled=enrolled and bool(request.args.get("enrolled")) and request.cookies.get("device") != tok, apps=apps, ifz=ifz, third=third, tv_apps=tv_apps if my_tvs and not is_admin() else [], tvdl=tv_download_url,
+        tv_tab=tv_apps if is_admin() else [], tv_paired=tv_paired, n_paired=len(tv_paired),  # F48: the admin's Apple TV tab
         tv_csrf=session.get("csrf", "") if is_admin() else "", n_sources=len(read_urls(IFIZBOX_SOURCES)),
         ifz_m=signed_url(f"/m/{ifz['name']}.plist") if ifz else "",
         manifest=lambda n: quote(signed_url(f"/m/{n}.plist"), safe=""),

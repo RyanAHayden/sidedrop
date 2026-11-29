@@ -518,6 +518,7 @@ assert "Update Alerts" not in settings_tab and "id=pushSw" not in settings_tab  
 # F26, the user's concept: the groups in order (This iPhone; Theme; Add to Home Screen; Help), each footer under its group,
 # then Sign Out and the version line; no iFizBox row (the tab bar has it), no About, no 'iPhones used' (Manage > iPhones has it)
 assert re.findall(r'<div class="g[^"]*" id=(s\w+)>', settings_tab) == ["sThis", "sTV", "sTheme", "sHome", "sHelp", "sAdmin"]  # F40: Apple TV
+assert '<a class="row mrow" href=/apple-tv data-push>' + ico("appleTV") + "<div>Apple TV</div></a>" in settings_tab and "#appletv" not in html  # F48: a friend's row is unchanged
 # B19: a signed-in non-admin's way in to Admin Settings: an Admin Login row (after Help) that pushes /admin's password prompt
 assert '<a class="row mrow" href=/admin data-push id=adminRow>' + ico("lock") + "<div>Admin Login</div></a>" in settings_tab
 assert settings_tab.index("id=sHelp") < settings_tab.index("id=sAdmin") < settings_tab.index("Sign Out")
@@ -713,7 +714,8 @@ for ftr in ("Who can sign in, and the links that let a friend register one iPhon
     assert f"<p class=ftr>{ftr}</p>" in html, ftr
 st = (h := c.get("/").data.decode())[h.index("id=t-settings"):]; st = st[:st.index("</section>")]  # the admin's Settings: the Manage row, second
 assert re.findall(r'<div class="g[^"]*" id=(s\w+)>', st) == ["sThis", "sTV", "sManage", "sTheme", "sHome", "sHelp"]  # F45: Apple TV too
-assert "Pair one with the server there too." in st
+assert '<a class="row mrow" href=#appletv onclick="go(\'appletv\');return false">' + str(A.row_icon("appleTV")) + "<div>Apple TV</div></a>" in st  # F48: a shortcut to the Apple TV tab
+assert "href=/apple-tv data-push" not in st
 assert '<a class="row mrow" href=/admin data-push>' + str(A.row_icon("manage")) + "<div>Manage</div></a>" in st
 assert "Only you see this" not in st and A.ROW_ICONS["manage"][0] == "#f08b1d"  # F29: no hint under the admin's group
 # F29: the admin's group is titled Admin Settings (Manage, then Share pushing Invite Friends' links); Theme's group is Preferences
@@ -841,7 +843,10 @@ friend = A.app.test_client(); friend.get("/?password=hunter2-but-longer")
 html = friend.get("/").data.decode()
 assert "notes v2.txt" in html and "href=/admin data-push>" not in html, "a friend sees the file and not Manage"
 # F14: a file brings the Files tab back (before Settings), with the file's row there and not on the Apps tab
-assert re.findall(r"<a href=#(\w+)><svg", html) == ["apps", "ifizbox", "files", "settings"]
+assert re.findall(r"<a href=#(\w+)><svg", html) == ["apps", "ifizbox", "files", "settings"] and "id=t-appletv" not in html  # F48: no Apple TV tab for a friend
+bh = boss.get("/").data.decode()  # F48: the admin's Apple TV tab, before Settings: 5 tabs with Files, the most the bar holds
+assert re.findall(r"<a href=#(\w+)><svg", bh) == ["apps", "ifizbox", "files", "appletv", "settings"] and "id=t-appletv" in bh
+assert "grid-auto-columns:1fr;" in bh and "5 with both" in bh
 t_apps, t_files = (re.search(rf"<section class=page id=t-{t} .*?</section>", html, re.S).group(0) for t in ("apps", "files"))
 assert "notes v2.txt" in t_files and "notes v2.txt" not in t_apps and "Files</h3>" not in t_apps
 dl = re.search(r'href="(https://x\.test/f/notes%20v2\.txt\?[^"]+)"', html).group(1).replace("&amp;", "&")
@@ -1865,7 +1870,12 @@ for cl, udid in ((xf, TV_B), (xg, TV_C)):  # F44b: a friend gets Download IPA, n
     assert "id=tvapps" in h and "DOWNLOAD IPA" in h and h.count('aria-label="Register first"') == 1  # the iPhone app's row only
     assert "copyCmd" not in h and "devicectl" not in h and "data-go" not in h and "id=tvi" not in h and "computer paired with your Apple TV" in h
     assert "PhoneApp.ipa" not in h and "Pair an Apple TV with the server" not in h
-h = xboss.get("/").data.decode(); assert "id=tvapps" in h and "Pair an Apple TV with the server" in h and "data-go" not in h  # the admin, nothing paired yet
+    assert "id=t-appletv" not in h and "href=#appletv" not in h and "href=/apple-tv data-push" in h  # F48: no Apple TV tab; Settings > Apple TV unchanged
+h = xboss.get("/").data.decode()  # F48: the admin, nothing paired yet: the Apple TV tab, not the Apps tab's section
+tvt = h[h.index("id=t-appletv"):]; tvt = tvt[:tvt.index("</section>")]
+assert "id=tvapps" not in h and "Couch Game" in tvt and "Couch Game" not in h[h.index("id=t-apps"):h.index("id=t-appletv")] and "data-go" not in h
+assert tvt.index("id=tvadd") < tvt.index('action=/admin/apps') < tvt.index("Couch Game") < tvt.index("id=tvPairTab")  # Add IPA, the apps, then Pair Apple TV
+assert "No Apple TV is paired with the server yet" in tvt and "<div>Pair Apple TV</div>\n<span class=val>0 paired</span>" in tvt
 r = xn.get(tv_dl(h)); assert r.status_code == 200 and r.headers["Content-Disposition"].startswith("attachment") and r.data.startswith(b"PK")
 assert xn.get(tv_dl(h).split("?")[0]).status_code == 403  # the link is signed
 assert xn.get(tv_dl(h.replace("Couch%20Game.ipa", "PhoneApp.ipa"))).status_code in (403, 404)  # only an Apple TV app (and the signature names the file)
@@ -1909,8 +1919,8 @@ z_resign, X.resign = X.resign, lambda force=False: (_ for _ in ()).throw(X.SignF
 (X.APPS / "Bulb.ipa").write_bytes(z_ipa("Bulb", "iphoneos").getvalue()); X.sign_uploads()  # a failed signing says so, not Signing… for ever
 assert X.own_ipa_state(X.APPS / "Bulb.ipa") == "Couldn't sign Bulb: zsign exited with 2" and X.own_ipa_state(X.APPS / "Lamp.ipa") == "Signed"
 X.resign = z_resign; (X.APPS / "Bulb.ipa").unlink(); X.sign_uploads(); assert X.own_sign_error["text"] == ""
-h = xboss.get("/").data.decode(); tv_at = h.index("id=tvapps")
-assert -1 < h.index("Lamp") < tv_at < h.index("Sofa"), "Lamp in the iPhone apps, Sofa under Apple TV"
+h = xboss.get("/").data.decode(); tv_at = h.index("id=t-appletv")
+assert -1 < h.index("Lamp") < tv_at < h.index("Sofa"), "Lamp in the iPhone apps, Sofa on the Apple TV tab (F48)"
 assert 'download="Sofa.ipa"' in h and "Lamp.ipa" not in h[tv_at:]
 r = zup(io.BytesIO(b"hello"), "notes.txt"); assert r.status_code == 400 and "isn't an IPA" in r.get_json()["error"]
 r = zup(io.BytesIO(b"not a zip"), "Fake.ipa"); assert r.status_code == 400 and "isn't an IPA" in r.get_json()["error"] and not (X.APPS / "Fake.ipa").exists()
@@ -2077,11 +2087,14 @@ assert I.match(i_found, i_irk) == i_found[0] and I.match(i_found, i_other) is No
 with zipfile.ZipFile(X.SIGNED / "Sofa.ipa", "w") as z:  # a second Apple TV app (F43's Sofa was deleted above)
     z.writestr("Payload/Sofa.app/Info.plist", plistlib.dumps({"CFBundleIdentifier": "com.me.sofa", "CFBundleDisplayName": "Sofa",
         "CFBundleShortVersionString": "1.0", "DTPlatformName": "appletvos"}))
-h = xboss.get("/").data.decode(); tv_at = h.index("id=tvapps")
+h = xboss.get("/").data.decode(); tv_at = h.index("id=t-appletv")  # F48: the INSTALL rows are on the admin's Apple TV tab
+assert "id=tvapps" not in h and h.index("id=tvadd") < h.index("id=tvi") < h.index("id=tvPairTab") and tv_at < h.index("id=tvi")
+assert "<div>Pair Apple TV</div>\n<span class=val>1 paired</span>" in h and "INSTALL</button>" not in h[:tv_at]
 assert 'id=tvi data-csrf="' in h and 'aria-label="Install Couch Game on r/office/tv"' in h and 'aria-label="Install Sofa on r/office/tv"' in h, h[tv_at:tv_at + 2500]
 assert 'data-app="Couch Game" data-tv="PAIR-ID-1"' in h and "DOWNLOAD IPA" in h[tv_at:] and "like a friend's\nin another house" in h and "Pair an Apple TV with the server" not in h
 for cl in (xf, xg, xn):  # friends: Download IPA only, never the server's Apple TVs
-    assert "data-go" not in cl.get("/").data.decode() and cl.get("/tv-install/state.json").status_code == 403
+    assert "data-go" not in (fh := cl.get("/").data.decode()) and cl.get("/tv-install/state.json").status_code == 403
+    assert "id=t-appletv" not in fh and "href=#appletv" not in fh  # F48: no Apple TV tab
 assert xg.post("/tv-install", data={"csrf": gcsrf, "app": "Sofa", "tv": "PAIR-ID-1"}).status_code == 403
 assert xboss.post("/tv-install", data={"csrf": "nope", "app": "Sofa", "tv": "PAIR-ID-1"}).status_code == 403
 for bad in ({"app": "PhoneApp", "tv": "PAIR-ID-1"}, {"app": "Sofa", "tv": "NOT-PAIRED"}, {"app": "../signed/Sofa", "tv": "PAIR-ID-1"}):
