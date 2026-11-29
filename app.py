@@ -3387,11 +3387,7 @@ def paired_tv_status(t):
         return "Registered"
     if udid and udid in load_json(TV_WAITING):
         return "Apple is still adding it"
-    if not udid:  # B34: paired before F47 read UDIDs: Apple's Apple TV of the same name, else no claim either way
-        same_name = {clean_udid((d.get("attributes") or {}).get("udid")) for d in tv_rows(cached_devices()[0])
-                 if (d.get("attributes") or {}).get("name", "").strip().lower() == t.get("name", "").strip().lower()}
-        if same_name & tv_profile_udids():
-            return "Registered"
+    if not udid:  # B34: paired before F47 read UDIDs: no claim either way until INSTALL reads it (tvinstall, tvpair.learn_udid)
         return (t.get("reg") or {}).get("words") or PAIRED_UNCHECKED
     return (t.get("reg") or {}).get("words") or "Not registered with Apple"
 

@@ -2142,16 +2142,13 @@ I.child_cmd = lambda ident, ipa: [sys.executable, "-c", "import time; print('STE
 i_slow = I.start(X.DATA, T.paired(X.DATA)[0], "Sofa", X.SIGNED / "Sofa.ipa"); i_wait("finding"); i_slow.at -= I.INSTALL_TIMEOUT + 1
 assert "didn't answer for 30 minutes" in i_wait("failed")["error"] and i_slow.proc.wait(10) is not None  # a silent child is stopped
 # B34: an Apple TV paired before F47 has no udid in tv-paired.json: the Paired list makes no false 'Not registered with Apple'.
-# Apple's Apple TV of the same name in the tvOS profile says Registered; else it says how to check; INSTALL then keeps the UDID.
-import html
+# It says how to check; INSTALL then keeps the UDID and the list says Registered.
 b_reg = next(d["attributes"] for d in X.tv_rows(X.cached_devices()[0]) if X.clean_udid(d["attributes"]["udid"]) in X.tv_profile_udids())
 b_old = json.loads(T.paired_file(X.DATA).read_text())  # r/office/tv as a pairing made before F47 wrote it: no udid, no reg
 b_old["PAIR-ID-1"] = {k: v for k, v in b_old["PAIR-ID-1"].items() if k not in ("udid", "reg")}
 T.paired_file(X.DATA).write_text(json.dumps(b_old)); assert T.paired(X.DATA)[0]["name"] == "r/office/tv"
-T.save_paired(X.DATA, {"name": b_reg["name"].upper(), "identifier": "PAIR-ID-OLD", "address": "192.168.0.30", "port": 49152})
 h = xboss.get("/admin/apple-tvs/pair").data.decode()
-assert "r/office/tv<small>" + X.PAIRED_UNCHECKED.replace("'", "&#39;") + "</small>" in h and "Not registered with Apple" not in h, h[-3000:]
-assert html.escape(b_reg["name"].upper()) + "<small>Registered</small>" in h, h[-3000:]
+assert "r/office/tv<small>" + X.PAIRED_UNCHECKED + "</small>" in h and "Not registered with Apple" not in h, h[-3000:]
 I.child_cmd = lambda ident, ipa: [sys.executable, "-c", I_FAKE.replace('print("STEP sending"', 'print("UDID ' + b_reg["udid"] + '", flush=True); print("STEP sending"'), ident, str(ipa)]
 xboss.post("/tv-install", data={"csrf": xcsrf, "app": "Sofa", "tv": "PAIR-ID-1"}); i_wait("installed")
 assert next(t for t in T.paired(X.DATA) if t["identifier"] == "PAIR-ID-1")["udid"] == b_reg["udid"]
