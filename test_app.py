@@ -712,7 +712,8 @@ for ftr in ("Who can sign in, and the links that let a friend register one iPhon
             "The apps on the Apps tab come from these sources and your IPAs, signed for every registered iPhone and Apple TV."):
     assert f"<p class=ftr>{ftr}</p>" in html, ftr
 st = (h := c.get("/").data.decode())[h.index("id=t-settings"):]; st = st[:st.index("</section>")]  # the admin's Settings: the Manage row, second
-assert re.findall(r'<div class="g[^"]*" id=(s\w+)>', st) == ["sThis", "sManage", "sTheme", "sHome", "sHelp"]
+assert re.findall(r'<div class="g[^"]*" id=(s\w+)>', st) == ["sThis", "sTV", "sManage", "sTheme", "sHome", "sHelp"]  # F45: Apple TV too
+assert "Pair one with the server there too." in st
 assert '<a class="row mrow" href=/admin data-push>' + str(A.row_icon("manage")) + "<div>Manage</div></a>" in st
 assert "Only you see this" not in st and A.ROW_ICONS["manage"][0] == "#f08b1d"  # F29: no hint under the admin's group
 # F29: the admin's group is titled Admin Settings (Manage, then Share pushing Invite Friends' links); Theme's group is Preferences
@@ -1823,6 +1824,7 @@ xf = X.app.test_client(); xf.get("/?password=friends-pass-f40")
 assert 'href=/apple-tv data-push' in xf.get("/").data.decode()
 fp = xf.get("/apple-tv").data.decode(); fcsrf = re.search(r'name=csrf value="([^"]+)"', fp).group(1)
 assert "Register Apple TV" in fp and 'value="Apple TV"' in fp and xf.get("/admin/apple-tvs").status_code == 302
+assert "/admin/apple-tvs/pair" not in fp and "id=tvPair" not in fp and "Pair one with the server" not in xf.get("/").data.decode()  # F45: the admin's only
 assert xf.post("/apple-tv", data=dict(name="TV", udid=TV_B, csrf="wrong")).status_code == 403
 r = xadd(xf, TV_A, url="/apple-tv", csrf=fcsrf); assert "registered but turned off" in r.data.decode() and TV_A not in X.tv_profile_udids()
 x_new[0] = "PROCESSING"; x_signs.clear()
@@ -1975,6 +1977,9 @@ for u in ("/admin/apple-tvs/pair/find.json", "/admin/apple-tvs/pair/state.json")
 assert xf.post("/admin/apple-tvs/pair/start", data={"csrf": fcsrf, "identifier": "PAIR-ID-1"}).status_code == 403
 assert xf.get("/admin/apple-tvs/pair").status_code == 302
 h = xboss.get("/admin/apple-tvs").data.decode(); assert "Pair Apple TV</div><span class=val>0 paired<" in h
+# F45: Settings > Apple TV has the admin's Pair Apple TV row, which opens the Pair page; a friend's has none (checked above)
+h = xboss.get("/apple-tv").data.decode(); assert "Register Apple TV" in h and "Pair Apple TV</div>\n<span class=val>0 paired<" in h
+assert '<a class="row mrow" href=/admin/apple-tvs/pair data-push>' in h[h.index("id=tvPair"):] and h.index("id=tvPair") < h.index("<form")
 h = xboss.get("/admin/apple-tvs/pair").data.decode(); assert "Remote App and Devices" in h and "No Apple TVs paired yet." in h
 assert xboss.get("/admin/apple-tvs/pair/state.json").get_json()["state"] == "none"
 r = xboss.post("/admin/apple-tvs/pair/start", data={"csrf": xcsrf, "identifier": "PAIR-ID-1"}).get_json()

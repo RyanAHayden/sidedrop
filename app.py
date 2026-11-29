@@ -1535,9 +1535,9 @@ poll()})()</script>
 {% else %}<a class="row mrow" href=#apps onclick="return nudge()">{{ row_icon('device') }}<div>Status</div><span class=val>Not registered</span></a>{% endif %}
 {% if stats and stats[1] %}<div class="row irow">{{ row_icon('calendar') }}<div>Apps Work Until</div><span class=val>{{ stats[1].strftime('%b %-d, %Y') }}</span></div>{% endif %}</div>
 <p class=ftr>{% if enrolled %}Every app on the Apps tab can install on this iPhone.{% else %}Register this iPhone on the Apps tab, then every app there can install on it.{% endif %}</p>
-{# F40: a friend's way to register an Apple TV; the admin's is Manage > Apple TVs #}
-{% if not is_admin %}<div class="g grp sg" id=sTV><a class="row mrow" href=/apple-tv data-push>{{ row_icon('appleTV') }}<div>Apple TV</div></a></div>
-<p class=ftr>Register an Apple TV by its UDID, so Apple TV apps can install on it.</p>{% endif %}
+{# F40: a friend's way to register an Apple TV. F45: the admin has it too, as the page has their Pair Apple TV row #}
+<div class="g grp sg" id=sTV><a class="row mrow" href=/apple-tv data-push>{{ row_icon('appleTV') }}<div>Apple TV</div></a></div>
+<p class=ftr>Register an Apple TV by its UDID, so Apple TV apps can install on it.{% if is_admin %} Pair one with the server there too.{% endif %}</p>
 {% if is_admin %}<h3 class=hdr>Admin Settings</h3><div class="g sg" id=sManage><a class="row mrow" href=/admin data-push>{{ row_icon('manage') }}<div>Manage</div></a>
 <a class="row mrow" href=/admin/invites data-push id=shareRow>{{ row_icon('share') }}<div>Share</div></a></div>{% endif %}
 <h3 class=hdr>Preferences</h3><div class="g sg" id=sTheme><a class="row mrow" href=/theme data-push>{{ row_icon('theme') }}<div>Theme</div><span class=val id=themeV>{{ theme_name }}</span></a></div>
@@ -3345,7 +3345,11 @@ def tv_install_state():
     return {"installs": tvinstall.states(), "error": None}
 
 
-APPLE_TV = """{% if mine %}<div class=g><div class="row kvr"><div>Your Apple TV</div><span class=val>{{ mine }}</span></div></div>
+APPLE_TV = """{% if is_admin %}{# F45: the admin looked here first for Find; the Pair page is under Manage > Apple TVs #}
+<div class=g id=tvPair><a class="row mrow" href=/admin/apple-tvs/pair data-push>{{ row_icon('appleTV') }}<div>Pair Apple TV</div>
+<span class=val>{{ n_paired }} paired</span></a></div>
+<p class=ftr>Pair an Apple TV with this server, so the server can install apps on it.</p><h3 class=hdr>Register Apple TV</h3>{% endif %}
+{% if mine %}<div class=g><div class="row kvr"><div>Your Apple TV</div><span class=val>{{ mine }}</span></div></div>
 <p class=ftr>Your invite registers one Apple TV. For another, ask the person who runs SideDrop.</p>
 {% else %}""" + TV_FORM + UDID_HOW + "{% endif %}"
 
@@ -3381,7 +3385,8 @@ def apple_tv_page():
     default = f"{invite_name()}'s Apple TV" if invite_name() else "Apple TV"
     return page(MANAGE_CSS + APPLE_TV, back=MORE, title="Apple TV", csrf=csrf, action="/apple-tv", mine=(inv.get("tv") or {}).get("name"),
                 tv_err=err, tv_name=request.form.get("name", "") if err else default, tv_udid=request.form.get("udid", "") if err else "",
-                done=DONE.get(request.args.get("done", "")) if request.args.get("done", "").startswith("tv-") else None, err=None, certs=[])
+                done=DONE.get(request.args.get("done", "")) if request.args.get("done", "").startswith("tv-") else None, err=None, certs=[],
+                is_admin=is_admin(), n_paired=len(tvpair.paired(DATA)) if is_admin() else 0)
 
 
 # --- F42: the Apps tab's Apple TV section. tvOS has no itms-services, so a tvOS app is a Download IPA button and the commands that
