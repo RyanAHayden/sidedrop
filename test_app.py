@@ -624,8 +624,9 @@ assert "base64," in A.PALETTES["sepia"][3] and "#c4a77d" in __import__("base64")
 if shutil.which("node"):  # the boot script itself, in node with a fake localStorage, phone appearance, <html> and theme-color meta
     (tmp / "boot.js").write_text(re.search(r"<script>(/\* F18 themes.*?)</script>", html, re.S).group(1))
     (tmp / "boot-run.js").write_text("""const vm=require("vm"),boot=require("fs").readFileSync(process.argv[2],"utf8");
-console.log(JSON.stringify(JSON.parse(process.argv[3]).map(([store,dark])=>{let at={},cls=new Set(),meta={content:""};
- vm.runInNewContext(boot,{localStorage:store,window:{},matchMedia:()=>({matches:dark,addEventListener(){}}),document:{querySelector:()=>meta,
+console.log(JSON.stringify(JSON.parse(process.argv[3]).map(([store,dark,sa])=>{let at={},cls=new Set(),meta={content:""};
+ vm.runInNewContext(boot,{localStorage:store,window:sa=="nav"?{navigator:{standalone:true}}:{},
+  matchMedia:q=>({matches:q.includes("display-mode")?sa=="mq":dark,addEventListener(){}}),document:{querySelector:()=>meta,
   documentElement:{setAttribute:(k,v)=>at[k]=v,classList:{toggle:(c,on)=>(on?cls.add(c):cls.delete(c),on)}}}});
  return [at["data-theme"],at["data-palette"],cls.has("dark"),meta.content]})))""")
     cases = [  # (localStorage, phone dark) -> (data-theme, data-palette, .dark, theme-color)
@@ -647,6 +648,15 @@ console.log(JSON.stringify(JSON.parse(process.argv[3]).map(([store,dark])=>{let 
     assert p.returncode == 0, err
     for (s, d, tone, pal, color), got in zip(cases, json.loads(out)):
         assert got == [tone, pal, tone == "dark", color], (s, d, got)
+    # B37: in the Home Screen app (iOS's navigator.standalone, or display-mode standalone) theme-color is black whatever the palette,
+    # so iOS 26 keeps the status bar opaque black as iFizBox's; the Safari tab above keeps the palette's colour
+    sa_cases = [({}, False, "nav"), ({"mode": "light", "lightTheme": "sepia"}, False, "mq"), ({}, True, "nav"), ({"mode": "dark", "darkTheme": "nord"}, False, "mq")]
+    p = subprocess.Popen(["node", str(tmp / "boot-run.js"), str(tmp / "boot.js"), json.dumps(sa_cases)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    out, err = p.communicate()
+    assert p.returncode == 0, err
+    for (s, d, sa), got in zip(sa_cases, json.loads(out)):
+        assert got[3] == "#000", (s, d, sa, got)
+    assert [g[1] for g in json.loads(out)] == ["classic", "sepia", "gunmetal", "nord"], "the page itself keeps its palette"
 
 # F22: signing your own IPA is gone: no route, and its old storage (signed/custom/) is cleared at start
 import io
@@ -986,6 +996,7 @@ assert b"id=firstRun" not in fresh.get("/").data, "the splash is remembered for 
 import json
 assert c.get("/manifest.webmanifest").json["display"] == "standalone"
 mf = c.get("/manifest.webmanifest").json; assert (mf["name"], mf["short_name"]) == ("SideDrop", "SideDrop") and "sideload apps" in mf["description"]
+assert mf["theme_color"] == "#000000", "B37: the Home Screen app's status bar is opaque black, not tinted"
 
 # first run: no PASSWORD/ADMIN_PASSWORD in .env -> default password -> setup splash -> new passwords work, default refused
 import importlib.util, io, sys

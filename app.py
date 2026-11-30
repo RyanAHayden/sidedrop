@@ -956,7 +956,9 @@ function themeState(){let s={};try{s={mode:localStorage.mode,light:localStorage.
 var themeTone=null;  /* F20: "light" or "dark" while Settings > Theme > Light or Dark is open, its live preview, whatever Mode says */
 function theme(){let s=themeState(),h=document.documentElement,dk=themeTone?themeTone=="dark":s.mode=="dark"||s.mode=="auto"&&matchMedia("(prefers-color-scheme: dark)").matches,p=dk?s.dark:s.light;
  h.classList.toggle("dark",dk);h.setAttribute("data-theme",dk?"dark":"light");h.setAttribute("data-palette",p);
- document.querySelector("meta[name=theme-color]").content=THEME_COLORS[p];s.tone=dk?"dark":"light";return s}  /* Safari's top bar matches the status bar */
+ /* B37: the Home Screen app's status bar stays opaque black (as iFizBox's): iOS 26 tints it with theme-color despite status-bar-style black */
+ let sa=(window.navigator||{}).standalone||matchMedia("(display-mode: standalone)").matches;
+ document.querySelector("meta[name=theme-color]").content=sa?"#000":THEME_COLORS[p];s.tone=dk?"dark":"light";return s}  /* Safari's top bar matches the status bar */
 theme();matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{theme();if(window.themeMarks)themeMarks()})</script>""")
 # Settings > Theme's checklists (theme_page below): a checkmark on the one in use (iOS 6's UITableViewCellAccessoryCheckmark, the row's
 # label turning blue with it). Each theme row has a little swatch: its bar over its ground.
@@ -1810,7 +1812,7 @@ def manifest_json():  # the Home Screen app opens full screen (display: standalo
     # as iFizBox's: an opaque black status bar (capable + status-bar-style black above; a translucent one put the nav under it, where iOS 26 blurs
     # it and taps near the top go to the status bar) and portrait only (rotating left the page offset). iOS reads these when the icon is added.
     return {"name": "SideDrop", "short_name": "SideDrop", "description": "Share an Apple developer account with friends and sideload apps.", "id": "/", "scope": "/", "display": "standalone", "orientation": "portrait",
-            "start_url": "/", "background_color": "#c8cfd6", "theme_color": "#597498",
+            "start_url": "/", "background_color": "#c8cfd6", "theme_color": "#000000",  # B37: black, else iOS 26 tints the status bar
             "icons": [{"src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}]}
 
 
