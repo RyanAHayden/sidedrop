@@ -958,7 +958,7 @@ function theme(){let s=themeState(),h=document.documentElement,dk=themeTone?them
  h.classList.toggle("dark",dk);h.setAttribute("data-theme",dk?"dark":"light");h.setAttribute("data-palette",p);
  /* B37: the Home Screen app's status bar stays opaque black (as iFizBox's): iOS 26 tints it with theme-color despite status-bar-style black */
  let sa=(window.navigator||{}).standalone||matchMedia("(display-mode: standalone)").matches;
- document.querySelector("meta[name=theme-color]").content=sa?"#000":THEME_COLORS[p];s.tone=dk?"dark":"light";return s}  /* Safari's top bar matches the status bar */
+ document.querySelector("meta[name=theme-color]").content=sa?"#000":THEME_COLORS[p];s.tone=dk?"dark":"light";return s}  /* in a Safari tab, Safari's top bar matches the status bar */
 theme();matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{theme();if(window.themeMarks)themeMarks()})</script>""")
 # Settings > Theme's checklists (theme_page below): a checkmark on the one in use (iOS 6's UITableViewCellAccessoryCheckmark, the row's
 # label turning blue with it). Each theme row has a little swatch: its bar over its ground.
