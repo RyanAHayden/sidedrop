@@ -483,6 +483,9 @@ a = re.search(r'href="(https://x\.test/af/Demo/game\.iso[^"]+)"', html).group(1)
 assert anon.get(path_qs(a)).data == b"iso"
 r = anon.get(path_qs(a), headers={"Range": "bytes=1-2"})  # resumable
 assert r.status_code == 206 and r.data == b"so"
+# B38: an app's file is a download Safari prompts for (octet-stream, attachment), from a link that opens in Safari (xdl, a new page, no download attr)
+r = anon.get(path_qs(a)); assert r.headers["Content-Type"] == "application/octet-stream" and r.headers["Content-Disposition"].startswith("attachment") and "game.iso" in r.headers["Content-Disposition"]
+assert re.search(r'<a class="get blue xdl" href="https://x\.test/af/Demo/game\.iso[^"]*" target=_blank onclick=[^>]*>DOWNLOAD</a>', html)
 assert anon.get(path_qs(a.replace("game.iso", "..%2F..%2Fadhoc.mobileprovision"))).status_code in (403, 404)
 assert html.count("game.iso<") == 1
 assert "steps(this)" in html and "Download game.iso" in html  # files turn INSTALL grey and become steps
@@ -869,6 +872,28 @@ t_apps, t_files = (re.search(rf"<section class=page id=t-{t} .*?</section>", htm
 assert "notes v2.txt" in t_files and "notes v2.txt" not in t_apps and "Files</h3>" not in t_apps
 dl = re.search(r'href="(https://x\.test/f/notes%20v2\.txt\?[^"]+)"', html).group(1).replace("&amp;", "&")
 assert A.app.test_client().get(path_qs(dl)).data == b"hello friends"  # no login needed, like the app files
+# B38: each Files row has a DOWNLOAD button like the Apps ones, opening in Safari (xdl, a new page, no download attribute, which made the
+# Home Screen app read the whole file); the file comes as octet-stream + attachment so Safari prompts, not previews, and Range still works
+assert re.search(r'<div class=row><div>notes v2\.txt<small>[^<]*</small></div>\n<a class="get blue xdl" href="https://x\.test/f/notes%20v2\.txt\?[^"]+" target=_blank aria-label="Download notes v2\.txt">DOWNLOAD</a></div>', t_files)
+assert "<a class=row" not in t_files and " download" not in t_files
+r = A.app.test_client().get(path_qs(dl)); assert r.headers["Content-Type"] == "application/octet-stream" and r.headers["Content-Disposition"].startswith("attachment")
+r = A.app.test_client().get(path_qs(dl), headers={"Range": "bytes=6-12"}); assert r.status_code == 206 and r.data == b"friends"
+# the Home Screen app sends a.xdl to Safari itself: x-safari-https:// (iOS 17+), else window.open; a Safari tab keeps target=_blank
+xdl_js = re.search(r"<script>/\* B38: download links.*?</script>", html, re.S).group(0)
+assert 'closest("a.xdl")' in xdl_js and 'location.href="x-safari-"+a.href' in xdl_js and 'window.open(a.href,"_blank")' in xdl_js and "navigator.standalone" in xdl_js
+if shutil.which("node"):  # the handler itself: (standalone, iOS major) -> where the link goes
+    (tmp / "xdl.js").write_text(xdl_js[len("<script>"):-len("</script>")])
+    (tmp / "xdl-run.js").write_text("""const vm=require("vm"),src=require("fs").readFileSync(process.argv[2],"utf8");
+console.log(JSON.stringify(JSON.parse(process.argv[3]).map(([sa,ua])=>{let h,out={went:null,prevented:false};
+ const ctx={document:{addEventListener:(t,f)=>h=f},navigator:{standalone:sa,userAgent:ua},matchMedia:()=>({matches:false}),
+  location:{set href(u){out.went=u}},window:{open:u=>out.went="open:"+u}};vm.runInNewContext(src,ctx);
+ const a={href:"https://x.test/f/a.zip?e=1&s=2"};h({target:{closest:s=>s=="a.xdl"?a:null},preventDefault:()=>out.prevented=true});return out})))""")
+    ua = lambda v: f"Mozilla/5.0 (iPhone; CPU iPhone OS {v}_1 like Mac OS X) AppleWebKit/605.1.15"
+    p = subprocess.Popen(["node", str(tmp / "xdl-run.js"), str(tmp / "xdl.js"), json.dumps([[True, ua(26)], [True, ua(17)], [True, ua(15)], [False, ua(26)]])],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    out, err = p.communicate(); assert p.returncode == 0, err
+    assert json.loads(out) == [{"went": "x-safari-https://x.test/f/a.zip?e=1&s=2", "prevented": True}] * 2 + [
+        {"went": "open:https://x.test/f/a.zip?e=1&s=2", "prevented": True}, {"went": None, "prevented": False}], out
 assert A.app.test_client().get("/f/notes%20v2.txt").status_code == 403
 assert b"Admin password" in friend.get("/admin").data  # a friend's Manage is only the old unlock form
 for url, data in (("/admin/config", {"name": "mirror-sources.txt", "text": "https://evil.test/x.json"}), ("/admin/files", {}),
@@ -1902,6 +1927,10 @@ assert "id=tvapps" not in h and "Couch Game" in tvt and "Couch Game" not in h[h.
 assert tvt.index("id=tvadd") < tvt.index('action=/admin/apps') < tvt.index("Couch Game") < tvt.index("id=tvPairTab")  # Add IPA, the apps, then Pair Apple TV
 assert "No Apple TV is paired with the server yet" in tvt and "<div>Pair Apple TV</div>\n<span class=val>0 paired</span>" in tvt
 r = xn.get(tv_dl(h)); assert r.status_code == 200 and r.headers["Content-Disposition"].startswith("attachment") and r.data.startswith(b"PK")
+assert r.headers["Content-Type"] == "application/octet-stream" and xn.get(tv_dl(h), headers={"Range": "bytes=0-1"}).status_code == 206  # B38
+assert re.search(r'<a class="get blue xdl" href="https://x\.test/tv/Couch%20Game\.ipa\?[^"]+" target=_blank aria-label="Download Couch Game">DOWNLOAD IPA</a>', tvt)  # B38: Apple TV tab
+for cl in (xf, xg):  # B38: and a friend's Apple TV section on the Apps tab
+    assert re.search(r'<a class="get blue xdl" href="https://x\.test/tv/[^"]+" target=_blank aria-label="Download [^"]+">DOWNLOAD IPA</a>', cl.get("/").data.decode())
 assert xn.get(tv_dl(h).split("?")[0]).status_code == 403  # the link is signed
 assert xn.get(tv_dl(h.replace("Couch%20Game.ipa", "PhoneApp.ipa"))).status_code in (403, 404)  # only an Apple TV app (and the signature names the file)
 assert xn.get(X.signed_url("/tv/PhoneApp.ipa").replace("https://x.test", "")).status_code == 404
@@ -1946,7 +1975,7 @@ assert X.own_ipa_state(X.APPS / "Bulb.ipa") == "Couldn't sign Bulb: zsign exited
 X.resign = z_resign; (X.APPS / "Bulb.ipa").unlink(); X.sign_uploads(); assert X.own_sign_error["text"] == ""
 h = xboss.get("/").data.decode(); tv_at = h.index("id=t-appletv")
 assert -1 < h.index("Lamp") < tv_at < h.index("Sofa"), "Lamp in the iPhone apps, Sofa on the Apple TV tab (F48)"
-assert 'download="Sofa.ipa"' in h and "Lamp.ipa" not in h[tv_at:]
+assert "/tv/Sofa.ipa" in h[tv_at:] and "Lamp.ipa" not in h[tv_at:]
 r = zup(io.BytesIO(b"hello"), "notes.txt"); assert r.status_code == 400 and "isn't an IPA" in r.get_json()["error"]
 r = zup(io.BytesIO(b"not a zip"), "Fake.ipa"); assert r.status_code == 400 and "isn't an IPA" in r.get_json()["error"] and not (X.APPS / "Fake.ipa").exists()
 (X.APPS / ".com.me.synced.version").write_text("3"); (X.APPS / "com.me.synced.ipa").write_bytes(z_ipa("Synced", "iphoneos").getvalue())

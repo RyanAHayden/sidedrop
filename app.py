@@ -1443,7 +1443,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0} fieldset:disabled{opacity:.55;
  href="itms-services://?action=download-manifest&url={{ manifest(a.name) }}">INSTALL</a></div>
 {% for f in a.files %}<div class=step><span class=num>{{ loop.index + 1 }}</span><div><b>Download {{ labels.get(f.name, f.name) }}</b>
 <small>{% if f.name in labels %}{{ f.name }} · {% endif %}{{ '%.1f'|format(f.stat().st_size/1e6) }} MB · save to Files</small></div>
-<a class="get blue" href="{{ adl(f) }}" target=_blank download onclick="this.closest('.step').classList.add('ok')">DOWNLOAD</a></div>{% endfor %}</div></div>{% endif %}
+<a class="get blue xdl" href="{{ adl(f) }}" target=_blank onclick="this.closest('.step').classList.add('ok')">DOWNLOAD</a></div>{% endfor %}</div></div>{% endif %}
 {% endfor %}</div>{% endmacro %}
 
 <i id=stamp hidden data-v="{{ stamp }}"></i><div id=rbar role=status aria-live=polite><svg class=spin viewBox="0 0 24 24" aria-hidden=true><g stroke="#fff" stroke-width="2.2" stroke-linecap="round">
@@ -1479,7 +1479,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0} fieldset:disabled{opacity:.55;
    F48: a friend's and an invite guest's only; the admin's Apple TV apps are on the Apple TV tab #}
 <h3 class=hdr id=tvapps>Apple TV</h3><div class=g>{% for a in tv_apps %}
 <div class=row>{{ ifz_icon(a) }}<div>{{ a.title }}<small>Version {{ a.short }}</small></div>{% if a.name in signing %}<span class="get sgn" aria-label="Signing {{ a.title }}">Signing…</span>
-{% else %}<a class="get blue" href="{{ tvdl(a.name) }}" download="{{ a.name }}.ipa" aria-label="Download {{ a.title }}">DOWNLOAD IPA</a>{% endif %}</div>
+{% else %}<a class="get blue xdl" href="{{ tvdl(a.name) }}" target=_blank aria-label="Download {{ a.title }}">DOWNLOAD IPA</a>{% endif %}</div>
 {% endfor %}</div>
 <p class=ftr>Download the IPA on a computer paired with your Apple TV, and install it from there (pymobiledevice3 or Xcode).</p>{% endif %}
 {% if third %}<h3 class=hdr>Third-party apps</h3>{{ install_list(third) }}<p class=ftr>Made by other people, mirrored from their sources.</p>{% endif %}
@@ -1503,7 +1503,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0} fieldset:disabled{opacity:.55;
  x.onerror=()=>{i.disabled=false;l.textContent="Choose IPA";s.className="err";s.textContent="Couldn't reach SideDrop. Check the connection, then try again."};x.send(d)}</script>
 <h3 class=hdr id=tvtab>Apple TV Apps</h3>{% if tv_tab %}<div class=g{% if tv_paired %} id=tvi data-csrf="{{ tv_csrf }}"{% endif %}>{% for a in tv_tab %}
 <div class=row>{{ ifz_icon(a) }}<div>{{ a.title }}<small>Version {{ a.short }}</small></div>{% if a.name in signing %}<span class="get sgn" aria-label="Signing {{ a.title }}">Signing…</span>
-{% else %}<a class="get blue" href="{{ tvdl(a.name) }}" download="{{ a.name }}.ipa" aria-label="Download {{ a.title }}">DOWNLOAD IPA</a>{% endif %}</div>
+{% else %}<a class="get blue xdl" href="{{ tvdl(a.name) }}" target=_blank aria-label="Download {{ a.title }}">DOWNLOAD IPA</a>{% endif %}</div>
 {% if a.name not in signing %}{% for t in tv_paired %}<div class=tvc data-app="{{ a.name }}" data-tv="{{ t.identifier }}"><div>{{ t.name }}<small></small></div>
 <button type=button class="get blue" data-go aria-label="Install {{ a.title }} on {{ t.name }}">INSTALL</button></div>{% endfor %}{% endif %}
 {% endfor %}</div>{% else %}<p class="c m">No Apple TV apps yet. Add an IPA built for tvOS above.</p>{% endif %}
@@ -1528,8 +1528,16 @@ poll()})()</script>
 <p class=ftr>Pair an Apple TV with this server, so the server can install apps on it.</p>
 {{ vfoot }}
 </section>{% endif %}
-{% if files %}<section class=page id=t-files data-title=Files>{# target=_blank: in the Home Screen app a file link opened a blank Quick Look page; Safari downloads it #}
-<h3 class=hdr>Files</h3><div class=g>{% for f in files %}<a class=row href="{{ fdl(f) }}" target=_blank download><div>{{ f.name }}<small>{{ f.stat().st_size|filesizeformat }}</small></div></a>{% endfor %}</div>
+<script>/* B38: download links (a.xdl: Files, an app's files, DOWNLOAD IPA) open in Safari itself, where the server's attachment headers
+   bring Safari's download prompt. In a Safari tab target=_blank opens a new page; the Home Screen app would load the whole file in an
+   in-app page instead, so there the link goes out through x-safari-https:// (iOS 17+); older iOS gets window.open. No download
+   attribute: with it, the Home Screen app read the whole file before anything showed. */
+document.addEventListener("click",e=>{let a=e.target.closest&&e.target.closest("a.xdl");
+ if(!a||!(navigator.standalone||matchMedia("(display-mode: standalone)").matches))return;e.preventDefault();
+ let v=+((navigator.userAgent.match(/OS (\d+)_/)||[])[1]||0);if(v>=17)location.href="x-safari-"+a.href;else window.open(a.href,"_blank")})</script>
+{% if files %}<section class=page id=t-files data-title=Files>
+<h3 class=hdr>Files</h3><div class=g>{% for f in files %}<div class=row><div>{{ f.name }}<small>{{ f.stat().st_size|filesizeformat }}</small></div>
+<a class="get blue xdl" href="{{ fdl(f) }}" target=_blank aria-label="Download {{ f.name }}">DOWNLOAD</a></div>{% endfor %}</div>
 <p class=ftr>The links work without signing in for 7 days, so wget and curl can use them.</p>
 </section>{% endif %}
 
@@ -4394,7 +4402,8 @@ def shared_file(name):
     check_sig()
     if name.startswith("."):
         abort(404)
-    return send_from_directory(FILES, name, as_attachment=True)  # handles Range, so downloads resume
+    # B38: octet-stream + attachment, so Safari offers to download it rather than preview it (a .txt or .pdf opened in the page)
+    return send_from_directory(FILES, name, mimetype="application/octet-stream", as_attachment=True)  # handles Range, so downloads resume
 
 
 def signed_stamp():
@@ -4570,7 +4579,7 @@ def ipa(name):
 @app.get("/af/<path:rel>")
 def app_file(rel):
     check_sig()
-    return send_from_directory(APP_FILES, rel, as_attachment=True)  # handles Range, so downloads resume
+    return send_from_directory(APP_FILES, rel, mimetype="application/octet-stream", as_attachment=True)  # B38: as /f/; handles Range
 
 
 if __name__ == "__main__":
