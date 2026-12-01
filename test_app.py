@@ -101,7 +101,7 @@ html = c.get("/").data
 assert b"Set up this iPhone" in html and b"/static/sdp1.jpg" in html and b'href="itms-services' not in html and b"id=ifzb " not in html  # apps locked until registered
 # Apps header: welcome, GitHub | iFizBox, then Help (F26: no About) and the setup tile, which folds the SDP + Register steps behind it
 assert b"just under your name" in html and b"<b>Install</b> in the top-right corner" in html and b"VPN &amp; Device Management" in html  # R1: where each tap is
-assert b"Welcome to SideDrop" in html and b"<title>SideDrop</title>" in html and b"<h1 id=navT>SideDrop</h1>" in html and b"Ryan Hayden (Fizlo)</a>" in html and b"go('ifizbox')" in html and b"id=setupT" in html and b"<div id=setup hidden>" in html
+assert b"Welcome to SideDrop" in html and b"<title>SideDrop</title>" in html and b"<h1 id=navT>SideDrop</h1>" in html and b"Ryan Hayden (Fizlo)</a>" in html and b'<a class=tile href="https://ifizbox.com" target=_blank rel=noopener>' in html and b"go('ifizbox')" not in html and b"id=setupT" in html and b"<div id=setup hidden>" in html
 # F26: the About alert, its nav button and its tiles are gone; Help is a pushed page
 assert b"About" not in html and b"id=about" not in html and b"aboutT" not in html and b'<a class=tile href=/help onclick="return helpOpen(null,this)">' in html
 # F17: the SideDrop name and what it's for, in the head, the header, the register step and Help; no lowercase name a person sees
@@ -449,7 +449,7 @@ assert "COPY native/groupfix/sidedrop-groupfix.dylib ./native/groupfix/" in (Pat
 html = c.get("/").data.decode()
 assert html.index("<h3 class=hdr>iFizBox</h3>") < html.index("<h3 class=hdr>Apps</h3>") < html.index("Demo")
 # its GET opens the iFizBox tab (the install is that page's button); the tab has the install button with the manifest and the benefits
-assert 'href=#ifizbox onclick="go(\'ifizbox\');return false"' in html and 'id=t-ifizbox' in html and 'id=ifzb data-app="com.ryha.ifizbox" data-m="https://x.test/m/com.ryha.ifizbox.plist?e=' in html
+assert '<a class=tile href="https://ifizbox.com" target=_blank rel=noopener>' in html and 'id=t-ifizbox' in html and 'id=ifzb data-app="com.ryha.ifizbox" data-m="https://x.test/m/com.ryha.ifizbox.plist?e=' in html
 assert "Your certificate, already in it" in html and "10 sources" in html
 # F25: Home's iFizBox card: no "Why iFizBox" footer, the "Recommended" line, a green INSTALL that opens the page and starts the install once
 card = html[html.index("<h3 class=hdr>iFizBox</h3>"):html.index("<h3 class=hdr>Apps</h3>")]
