@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **B40** iFizBox tile on the home page (next to GitHub) opens the in-app iFizBox page; it should open https://ifizbox.com in a new tab (target=_blank rel=noopener). Check: test_app.py asserts the tile's href and target. | files: app.py, test_app.py
 ### Follow-ups
 
 - [~] **F32** (follow-up, low) Register step screenshots: capture Settings' Profile Downloaded row (under the name) and the Install Profile sheet with Install top-right, on a current-iOS iPhone, as static/reg1.jpg/reg2.jpg, and show them under the register steps and Help's Register iPhone Didn't Work like sdp1-3 (R1 changed the wording only) | files: app.py, static/**, test_app.py BLOCKED: shelved: BLOCKED: send two screenshots from your iOS 26/27 iPhone — Settings with the Profile Downloaded row under your name, and the Install Profile sheet (Install top-right) — and drop them in static/ as reg1.png/reg2.png; then crop, circle and wire them in like sdp1-3 (journal/2026-11-20-f32-register-shots)
