@@ -841,7 +841,7 @@ pin = lambda a, b: f"repeating-linear-gradient(90deg,{a} 0 2.5px,{b} 2.5px 8px)"
 nav = lambda edge, hi, bar, status: f"--navedge:{edge};--navhi:{hi};--navbg:{bar};--statbg:{status};"
 TABS_BLACK = ("linear-gradient(rgba(0,0,0,.7),rgba(0,0,0,.7)) top/100% 1px no-repeat,linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)) 0 1px/100% 1px no-repeat,"
               "linear-gradient(#2f2f2f,#151515 49.5%,#000 49.5%) 0 1px/100% 48px no-repeat,#000")  # the kit's black tab bar
-# name: (tone, label, Safari's top-bar colour (iFizBox's THEME_COLORS), tokens)
+# name: (tone, label, the palette's top-bar colour (unused since B39: theme-color is always #000), tokens)
 PALETTES = {
     "classic": ("light", "Classic", "#4f698b",
         "--text:#000;--plain:#fff;--ground:#c8cfd6;--pin:" + pin("#cbd0da", "#ced3dc") + ";--head:#4c566c;--emboss:0 1px 0 rgba(255,255,255,.75);--acc:#385487;"
@@ -948,17 +948,15 @@ THEMES_CSS = "/* F18 palettes (PALETTES in app.py) */\n" + "\n".join(
 # Before first paint: Mode (localStorage.mode: light, dark or auto) picks the tone, lightTheme and darkTheme the palette in each. Before F18 a
 # Dark Mode switch stored localStorage.dark = 1 or 0, read here as Mode Dark or Light until a Mode is picked; with neither, Mode is Automatic
 # (it followed the phone before, so nobody's page changes tone). theme() runs again when the phone's appearance flips and after a pick.
-THEME_BOOT = ("<script>/* F18 themes: THEME_BOOT in app.py */\nconst THEMES=" + json.dumps(THEMES, separators=(",", ":")) + ",THEME_COLORS="
-              + json.dumps({n: p[2] for n, p in PALETTES.items()}, separators=(",", ":")) + ",THEME_DEFAULT=" + json.dumps(THEME_DEFAULT, separators=(",", ":")) + """;
+THEME_BOOT = ("<script>/* F18 themes: THEME_BOOT in app.py */\nconst THEMES=" + json.dumps(THEMES, separators=(",", ":")) + ",THEME_DEFAULT=" + json.dumps(THEME_DEFAULT, separators=(",", ":")) + """;
 function themeState(){let s={};try{s={mode:localStorage.mode,light:localStorage.lightTheme,dark:localStorage.darkTheme,old:localStorage.dark}}catch(e){}
  return{mode:["light","dark","auto"].includes(s.mode)?s.mode:s.old=="1"?"dark":s.old=="0"?"light":"auto",
   light:THEMES.light.includes(s.light)?s.light:THEME_DEFAULT.light,dark:THEMES.dark.includes(s.dark)?s.dark:THEME_DEFAULT.dark}}
 var themeTone=null;  /* F20: "light" or "dark" while Settings > Theme > Light or Dark is open, its live preview, whatever Mode says */
 function theme(){let s=themeState(),h=document.documentElement,dk=themeTone?themeTone=="dark":s.mode=="dark"||s.mode=="auto"&&matchMedia("(prefers-color-scheme: dark)").matches,p=dk?s.dark:s.light;
  h.classList.toggle("dark",dk);h.setAttribute("data-theme",dk?"dark":"light");h.setAttribute("data-palette",p);
- /* B37: the Home Screen app's status bar stays opaque black (as iFizBox's): iOS 26 tints it with theme-color despite status-bar-style black */
- let sa=(window.navigator||{}).standalone||matchMedia("(display-mode: standalone)").matches;
- document.querySelector("meta[name=theme-color]").content=sa?"#000":THEME_COLORS[p];s.tone=dk?"dark":"light";return s}  /* in a Safari tab, Safari's top bar matches the status bar */
+ /* B39: theme-color is black everywhere, as iFizBox's: the status bar (and Safari's top bar) stays opaque black in a Safari tab and the Home Screen app */
+ document.querySelector("meta[name=theme-color]").content="#000";s.tone=dk?"dark":"light";return s}
 theme();matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{theme();if(window.themeMarks)themeMarks()})</script>""")
 # Settings > Theme's checklists (theme_page below): a checkmark on the one in use (iOS 6's UITableViewCellAccessoryCheckmark, the row's
 # label turning blue with it). Each theme row has a little swatch: its bar over its ground.
@@ -1034,7 +1032,7 @@ PAGE = """<!doctype html><meta charset=utf-8><meta name=build content=%BUILD%><m
 <title>SideDrop</title><meta name=description content="Share an Apple developer account with friends and sideload apps.">
 <meta property=og:title content=SideDrop><meta property=og:description content="Share an Apple developer account with friends and sideload apps."><meta property=og:site_name content=SideDrop>
 <meta property=og:type content=website><meta property=og:url content="%PUBLIC_URL%/"><meta property=og:image content="%PUBLIC_URL%/static/og.png"><meta property=og:image:width content=1200><meta property=og:image:height content=630>
-<meta name=twitter:card content=summary_large_image><meta name=twitter:image content="%PUBLIC_URL%/static/og.png"><link rel=apple-touch-icon href=/apple-touch-icon.png><link rel=manifest href=/manifest.webmanifest><meta name=theme-color content="#4f698b"><meta name=apple-mobile-web-app-capable content=yes><meta name=apple-mobile-web-app-status-bar-style content=black><meta name=apple-mobile-web-app-title content=SideDrop>
+<meta name=twitter:card content=summary_large_image><meta name=twitter:image content="%PUBLIC_URL%/static/og.png"><link rel=apple-touch-icon href=/apple-touch-icon.png><link rel=manifest href=/manifest.webmanifest><meta name=theme-color content="#000"><meta name=apple-mobile-web-app-capable content=yes><meta name=apple-mobile-web-app-status-bar-style content=black><meta name=apple-mobile-web-app-title content=SideDrop>
 %THEME_BOOT%
 <style>
 /* 2012 iOS look (pinstripes, glossy bars, App Store buttons). Colours that change with the theme are variables, set per palette by
@@ -3775,7 +3773,7 @@ PREVIEW_PAGE = """<!doctype html><meta charset=utf-8><title>You're invited to Si
 <meta property=og:description content="{{ desc }}"><meta property=og:site_name content=SideDrop><meta property=og:type content=website>
 <meta property=og:url content="{{ url }}"><meta property=og:image content="%PUBLIC_URL%/static/og.png"><meta property=og:image:width content=1200>
 <meta property=og:image:height content=630><meta name=twitter:card content=summary_large_image><meta name=twitter:title content="You're invited to SideDrop">
-<meta name=twitter:image content="%PUBLIC_URL%/static/og.png"><meta name=theme-color content="#4f698b">
+<meta name=twitter:image content="%PUBLIC_URL%/static/og.png"><meta name=theme-color content="#000">
 <p>{{ desc }} Open the link on your iPhone to get started.</p>""".replace("%PUBLIC_URL%", PUBLIC_URL)
 
 

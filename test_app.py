@@ -649,10 +649,11 @@ console.log(JSON.stringify(JSON.parse(process.argv[3]).map(([store,dark,sa])=>{l
     p = subprocess.Popen(["node", str(tmp / "boot-run.js"), str(tmp / "boot.js"), json.dumps([[s, d] for s, d, *_ in cases])], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     out, err = p.communicate()
     assert p.returncode == 0, err
+    # B39: theme-color is #000 whatever the palette, in a Safari tab too (the palette colours in cases are no longer used)
     for (s, d, tone, pal, color), got in zip(cases, json.loads(out)):
-        assert got == [tone, pal, tone == "dark", color], (s, d, got)
+        assert got == [tone, pal, tone == "dark", "#000"], (s, d, got)
     # B37: in the Home Screen app (iOS's navigator.standalone, or display-mode standalone) theme-color is black whatever the palette,
-    # so iOS 26 keeps the status bar opaque black as iFizBox's; the Safari tab above keeps the palette's colour
+    # so iOS 26 keeps the status bar opaque black as iFizBox's
     sa_cases = [({}, False, "nav"), ({"mode": "light", "lightTheme": "sepia"}, False, "mq"), ({}, True, "nav"), ({"mode": "dark", "darkTheme": "nord"}, False, "mq")]
     p = subprocess.Popen(["node", str(tmp / "boot-run.js"), str(tmp / "boot.js"), json.dumps(sa_cases)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     out, err = p.communicate()
@@ -660,6 +661,11 @@ console.log(JSON.stringify(JSON.parse(process.argv[3]).map(([store,dark,sa])=>{l
     for (s, d, sa), got in zip(sa_cases, json.loads(out)):
         assert got[3] == "#000", (s, d, sa, got)
     assert [g[1] for g in json.loads(out)] == ["classic", "sepia", "gunmetal", "nord"], "the page itself keeps its palette"
+# B39: every static theme-color tag (the home page head and the invite preview's) is #000, and no palette colour is left in the boot script
+for head in (A.PAGE, A.PREVIEW_PAGE, html):
+    assert re.findall(r"<meta name=theme-color content=\"([^\"]*)\">", head) == ["#000"], re.findall(r"theme-color content=\S+", head)
+assert "THEME_COLORS" not in A.THEME_BOOT and "standalone" not in A.THEME_BOOT
+assert not [n for n, p in A.PALETTES.items() if p[2] != "#000" and p[2] in A.THEME_BOOT]
 
 # F22: signing your own IPA is gone: no route, and its old storage (signed/custom/) is cleared at start
 import io
