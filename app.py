@@ -398,6 +398,37 @@ def device_model(udid):
     return "iPhone"
 
 
+# B41: each iPhone's screen as Safari reports it, (CSS width, CSS height, devicePixelRatio), by PRODUCT. A phone restored from
+# another one's backup carries that one's device cookie; a screen its PRODUCT never has says the cookie came from another phone.
+_SCREEN_SE, _SCREEN_PLUS = (375, 667, 2), (414, 736, 3)
+SCREENS = {**dict.fromkeys(("iPhone8,1", "iPhone9,1", "iPhone9,3", "iPhone10,1", "iPhone10,4", "iPhone12,8", "iPhone14,6"), _SCREEN_SE),
+           **dict.fromkeys(("iPhone8,2", "iPhone9,2", "iPhone9,4", "iPhone10,2", "iPhone10,5"), _SCREEN_PLUS),
+           "iPhone8,4": (320, 568, 2), "iPhone11,8": (414, 896, 2), "iPhone12,1": (414, 896, 2),
+           **dict.fromkeys(("iPhone10,3", "iPhone10,6", "iPhone11,2", "iPhone12,3", "iPhone13,1", "iPhone14,4"), (375, 812, 3)),
+           **dict.fromkeys(("iPhone11,4", "iPhone11,6", "iPhone12,5"), (414, 896, 3)),
+           **dict.fromkeys(("iPhone13,2", "iPhone13,3", "iPhone14,5", "iPhone14,2", "iPhone14,7", "iPhone17,5"), (390, 844, 3)),
+           **dict.fromkeys(("iPhone13,4", "iPhone14,3", "iPhone14,8"), (428, 926, 3)),
+           **dict.fromkeys(("iPhone15,2", "iPhone15,4", "iPhone16,1", "iPhone17,3"), (393, 852, 3)),
+           **dict.fromkeys(("iPhone15,3", "iPhone15,5", "iPhone16,2", "iPhone17,4"), (430, 932, 3)),
+           **dict.fromkeys(("iPhone17,1", "iPhone18,1", "iPhone18,3"), (402, 874, 3)),
+           **dict.fromkeys(("iPhone17,2", "iPhone18,2"), (440, 956, 3)), "iPhone18,4": (420, 912, 3)}
+
+
+def other_phone(udid, screen):
+    """B41: True when the screen the page saw ("390x844x3", the screen cookie) is not one the PRODUCT this iPhone registered
+    with can have. Display Zoom shrinks the CSS size but keeps the shape and the pixel ratio, so only a different ratio or a
+    different shape counts. An unknown PRODUCT or an unreadable screen is never a mismatch (a same-shape upgrade needs the
+    'Register this as a new iPhone' button)."""
+    want = SCREENS.get(load_json(PRODUCTS).get(udid, "")) if udid else None
+    try:
+        w, h, r = (float(x) for x in screen.split("x"))
+    except ValueError:
+        return False
+    if not want or min(w, h) <= 0:
+        return False
+    return abs(r - want[2]) > .05 or abs(max(w, h) / min(w, h) - want[1] / want[0]) > .03 * want[1] / want[0]
+
+
 def ipa_info(path):
     with zipfile.ZipFile(path) as z:
         name = next(n for n in z.namelist() if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", n))
@@ -1259,6 +1290,9 @@ If they sent you an invite link, open it again: it signs you in with no password
     tok = request.args.get("enrolled") or request.cookies.get("device", "")  # ?enrolled= is the 301 after the profile install
     if token_udid(tok):
         retry_waiting(token_udid(tok))  # B29: Apple may have finished adding this iPhone
+    other = bool(token_udid(tok)) and other_phone(token_udid(tok), request.cookies.get("screen", ""))  # B41: restored from its backup
+    if other:
+        tok = ""
     enrolled = token_udid(tok) in profile_udids()
     waiting = not enrolled and is_waiting(token_udid(tok))
     if enrolled:
@@ -1473,6 +1507,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0} fieldset:disabled{opacity:.55;
 {% elif enrolled %}<a class="get go" id=ifzc data-app="{{ ifz.name }}" data-title="{{ ifz.title }}" aria-label="Install {{ ifz.title }}" href=#ifizbox onclick="return ifzGo(this)">INSTALL</a>
 {% else %}<a class=get aria-label="Register first" href=#apps onclick="return nudge()">🔒</a>{% endif %}</div></div>{% endif %}
 <h3 class=hdr>Apps</h3>{% if apps %}{{ install_list(apps) }}{% else %}<p class="c m">No apps yet.</p>{% endif %}
+{% if enrolled %}{{ new_iphone }}{% endif %}
 {% if tv_apps %}{# F42: tvOS has no itms-services: the IPA is downloaded and installed from a computer paired with the Apple TV.
    F48: a friend's and an invite guest's only; the admin's Apple TV apps are on the Apple TV tab #}
 <h3 class=hdr id=tvapps>Apple TV</h3><div class=g>{% for a in tv_apps %}
@@ -1567,6 +1602,7 @@ document.addEventListener("click",e=>{let a=e.target.closest&&e.target.closest("
 {% else %}<a class="row mrow" href=#apps onclick="return nudge()">{{ row_icon('device') }}<div>Status</div><span class=val>Not registered</span></a>{% endif %}
 {% if stats and stats[1] %}<div class="row irow">{{ row_icon('calendar') }}<div>Apps Work Until</div><span class=val>{{ stats[1].strftime('%b %-d, %Y') }}</span></div>{% endif %}</div>
 <p class=ftr>{% if enrolled %}Every app on the Apps tab can install on this iPhone.{% else %}Register this iPhone on the Apps tab, then every app there can install on it.{% endif %}</p>
+{% if enrolled %}{{ new_iphone }}{% endif %}
 {# F40: a friend's way to register an Apple TV. F45: the admin has it too, as the page has their Pair Apple TV row #}
 {# F48: the admin's row opens the Apple TV tab (a shortcut); a friend's pushes the register-by-UDID page #}
 {% if is_admin %}<div class="g grp sg" id=sTV><a class="row mrow" href=#appletv onclick="go('appletv');return false">{{ row_icon('appleTV') }}<div>Apple TV</div></a></div>
@@ -1730,6 +1766,10 @@ function bust(){let n=Date.now(),t=0;try{t=+sessionStorage.bustAt||0}catch(e){}i
 try{if(/[?&]_=/.test(location.search)){let u=new URL(location.href);u.searchParams.delete("_");history.replaceState(null,"",u)}}catch(e){}
 function checkNow(){return fetch("/check",{method:"POST"}).then(r=>r.json()).then(d=>{if(newBuild(d.build))return;if(d.stamp!=STAMP)return refreshIn()}).catch(()=>{})}
 addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"&&con.hidden)checkNow()});  // not mid-install: the install page would vanish
+/* B41: the screen this iPhone has, for the server to catch a device cookie restored from another iPhone's backup. Sent as a cookie;
+   when it changed (or is new), one reload lets the server check it. No reload when cookies don't stick, so no loop */
+{% if enrolled %}(()=>{let s=screen.width+"x"+screen.height+"x"+devicePixelRatio,o=(document.cookie.match(/(?:^|; )screen=([^;]*)/)||[])[1];if(o==s)return;
+ document.cookie="screen="+s+";path=/;max-age=315360000;secure;samesite=lax";if(document.cookie.includes("screen="+s))location.reload()})();{% endif %}
 {% if enrolled %}checkNow();{% endif %}{% if waiting %}setInterval(()=>{if(document.visibilityState=="visible")refreshIn()},60000);{% endif %}
 /* first INSTALL on this phone: warn that opening the app will ask for Developer Mode; asked once per phone */
 function devMaybe(){let a=null;try{a=localStorage.devTold}catch(e){}if(a||!window.devAsk)return;try{localStorage.devTold=1}catch(e){}devAsk.hidden=false}
@@ -1775,7 +1815,25 @@ addEventListener("pageshow",()=>{document.querySelectorAll("input[name=name]").f
         first_run=enrolled and first_run_due(token_udid(tok))))
     if (enrolled or waiting or is_guest()) and request.args.get("enrolled") and token_udid(tok):  # survives sign-out; re-checked against the profile on every load (B7: and against the invite for a guest)
         resp.set_cookie("device", tok, max_age=10 * 365 * 86400, secure=True, httponly=True, samesite="Lax")
+    if other:
+        resp.delete_cookie("device", secure=True, httponly=True, samesite="Lax")
     return resp
+
+
+@app.post("/new-iphone")
+def new_iphone():
+    """B41: 'Register this as a new iPhone': forget the device cookie this iPhone has (a new phone restored from the old one's
+    backup has the old one's) and open the setup steps, so it registers its own UDID."""
+    if not logged_in():
+        return redirect("/")
+    resp = redirect(SETUP_LINK, 303)
+    resp.delete_cookie("device", secure=True, httponly=True, samesite="Lax")
+    return resp
+
+
+from markupsafe import Markup as _Markup  # noqa: E402
+app.jinja_env.globals["new_iphone"] = _Markup("""<form method=post action=/new-iphone class=c><button class=grey>Register this as a new iPhone</button>
+<small>New iPhone set up from your old one's backup? Its apps won't install until it registers itself.</small></form>""")
 
 
 @app.after_request

@@ -1,0 +1,120 @@
+/home/ryha/runs/sidedrop/s1/app.py:1570: SyntaxWarning: invalid escape sequence '\d'
+  let v=+((navigator.userAgent.match(/OS (\d+)_/)||[])[1]||0);if(v>=17)location.href="x-safari-"+a.href;else window.open(a.href,"_blank")})</script>
+/home/ryha/.cache/uv/archive-v0/eablOzbB46R5VlAV/lib/python3.13/site-packages/requests/__init__.py:113: RequestsDependencyWarning: urllib3 (2.8.0) or chardet (7.7.0)/charset_normalizer (3.5.3) doesn't match a supported version!
+  warnings.warn(
+resign: signed 1 app in 0.0s (forced)
+resign: signed 1 app in 0.0s
+resign: signed 1 app in 0.0s
+resign: signed 2 apps in 0.0s
+resign: signed 2 apps in 0.0s
+certificate revocation check failed: 'Resp' object has no attribute 'content'
+resign: signed 2 apps in 0.0s (forced)
+couldn't make App ID com.me.sideload: list indices must be integers or slices, not str
+made App ID com.me.sideload (or gave it capabilities) through the API
+made Apple Distribution certificate C31 through the API
+App ID com.me.hand: couldn't turn on HEALTHKIT: App Store Connect POST /bundleIdCapabilities: 409 {"errors":[{"detail":"no HEALTHKIT"}]}
+making the ad hoc profile again: it was made for another certificate
+making the ad hoc profile again: it was made for TEAM.com.me.*, not com.me.sideload
+making the ad hoc profile again: the App ID com.me.sideload was made or got capabilities
+made Apple Distribution certificate C95 through the API
+file upload failed: [Errno 13] Permission denied: '/tmp/tmpxeq00soa/f12/files/.a.txt.part'
+file upload failed: [Errno 13] Permission denied: '/tmp/tmpxeq00soa/f12/files/.a.txt.part'
+[2026-12-07 18:25:07,078] ERROR in app: Exception on /refresh [POST]
+Traceback (most recent call last):
+  File "/home/ryha/.cache/uv/archive-v0/eablOzbB46R5VlAV/lib/python3.13/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "/home/ryha/.cache/uv/archive-v0/eablOzbB46R5VlAV/lib/python3.13/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "/home/ryha/.cache/uv/archive-v0/eablOzbB46R5VlAV/lib/python3.13/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "/home/ryha/.cache/uv/archive-v0/eablOzbB46R5VlAV/lib/python3.13/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/ryha/runs/sidedrop/s1/app.py", line 4494, in refresh
+    resign()
+    ~~~~~~^^
+  File "/home/ryha/runs/sidedrop/s1/app.py", line 734, in resign
+    sign_ipa(src, out)
+    ~~~~~~~~^^^^^^^^^^
+  File "/home/ryha/runs/sidedrop/s1/app.py", line 664, in sign_ipa
+    entitlements = app_entitlements(new_id or old_id, profile)
+  File "/home/ryha/runs/sidedrop/s1/app.py", line 482, in app_entitlements
+    ents = embedded_plist((profile or PROFILE).read_bytes())["Entitlements"]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+KeyError: 'Entitlements'
+[2026-12-07 18:25:07,169] ERROR in app: Exception on /refresh [POST]
+Traceback (most recent call last):
+  File "/home/ryha/.cache/uv/archive-v0/eablOzbB46R5VlAV/lib/python3.13/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "/home/ryha/.cache/uv/archive-v0/eablOzbB46R5VlAV/lib/python3.13/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "/home/ryha/.cache/uv/archive-v0/eablOzbB46R5VlAV/lib/python3.13/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "/home/ryha/.cache/uv/archive-v0/eablOzbB46R5VlAV/lib/python3.13/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/ryha/runs/sidedrop/s1/app.py", line 4494, in refresh
+    resign()
+    ~~~~~~^^
+  File "/home/ryha/runs/sidedrop/s1/app.py", line 734, in resign
+    sign_ipa(src, out)
+    ~~~~~~~~^^^^^^^^^^
+  File "/home/ryha/runs/sidedrop/s1/app.py", line 664, in sign_ipa
+    entitlements = app_entitlements(new_id or old_id, profile)
+  File "/home/ryha/runs/sidedrop/s1/app.py", line 482, in app_entitlements
+    ents = embedded_plist((profile or PROFILE).read_bytes())["Entitlements"]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+KeyError: 'Entitlements'
+[2026-12-07 18:25:07,256] ERROR in app: Exception on /refresh [POST]
+Traceback (most recent call last):
+  File "/home/ryha/.cache/uv/archive-v0/eablOzbB46R5VlAV/lib/python3.13/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "/home/ryha/.cache/uv/archive-v0/eablOzbB46R5VlAV/lib/python3.13/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "/home/ryha/.cache/uv/archive-v0/eablOzbB46R5VlAV/lib/python3.13/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "/home/ryha/.cache/uv/archive-v0/eablOzbB46R5VlAV/lib/python3.13/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/ryha/runs/sidedrop/s1/app.py", line 4494, in refresh
+    resign()
+    ~~~~~~^^
+  File "/home/ryha/runs/sidedrop/s1/app.py", line 734, in resign
+    sign_ipa(src, out)
+    ~~~~~~~~^^^^^^^^^^
+  File "/home/ryha/runs/sidedrop/s1/app.py", line 664, in sign_ipa
+    entitlements = app_entitlements(new_id or old_id, profile)
+  File "/home/ryha/runs/sidedrop/s1/app.py", line 482, in app_entitlements
+    ents = embedded_plist((profile or PROFILE).read_bytes())["Entitlements"]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+KeyError: 'Entitlements'
+cert.p12 used RC2/RC4, which zsign can't load: saved it again as 3DES (the original is cert.p12.bak)
+cert.p12 used RC2/RC4, which zsign can't load: saved it again as 3DES (the original is cert.p12.bak)
+resign: signed 1 app in 0.0s (forced)
+resign: signed 1 app in 0.0s (forced)
+resign: signed 1 app in 0.0s (forced)
+resign: signed 1 app in 0.0s (forced)
+re-signing after a registration failed: zsign broke
+resign: signed 1 app in 0.0s
+resign: signed 1 app in 0.0s
+resign: signed 1 app in 0.0s
+resign: signed 1 app in 0.0s
+resign: signed 1 app in 0.0s
+registering K-1 failed: App Store Connect POST /devices: 409 already exists
+registering K-3 failed: Apple made the profile without this iPhone (its device is not enabled in the developer account, or the account is at its device limit)
+resign failed: 'Entitlements'
+profile lacks 1 enabled iPhone: making it again
+tvOS profile: App Store Connect POST /profiles: 503
+resign: signed 1 app in 0.0s
+resign: signed 1 app in 0.0s
+resign: signed 1 app in 0.0s
+resign: signed 1 app in 0.0s
+resign: signed 1 app in 0.0s
+resign after an upload failed: Couldn't sign Bulb: zsign exited with 2
+resign: signed 2 apps in 0.0s
+pairing r/office/tv: no UDID read: PAIRED
+Traceback (most recent call last):
+  File "/home/ryha/runs/sidedrop/s1/test_app.py", line 2092, in <module>
+    assert xboss.post("/admin/apple-tvs/pair/pin", data={"csrf": xcsrf, "pin": " 4711 "}).get_json()["state"] in ("pairing", "paired")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

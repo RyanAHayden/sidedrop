@@ -155,6 +155,25 @@ assert A.device_model("00008130-AAAA") == "iPhone15,2"
 A.save_json(A.DEVICES, {"at": 1, "data": [{"attributes": {"udid": "00008130-AAAA", "name": "Sam", "model": "iPhone 14 Pro"}}]})
 assert A.device_model("00008130-AAAA") == "iPhone 14 Pro" and A.device_model("other") == "iPhone" and A.device_model(None) == "iPhone"
 (tmp / "devices.json").unlink(); A.save_product("00008130-AAAA", "iPhone16,1")
+# B41: a new iPhone restored from the old one's backup carries the old one's device cookie. The page keeps the screen it saw
+# (screen cookie, CSS width x height x devicePixelRatio); a screen no iPhone16,1 has drops the cookie and shows Register
+b41 = A.app.test_client(); b41.post("/login", data={"password": "hunter2-but-longer"})
+b41.set_cookie("device", A.device_token("00008130-AAAA")); b41.set_cookie("screen", "393x852x3")  # iPhone16,1's own screen
+h = b41.get("/").data.decode(); assert 'class="tile reg"' in h and "id=setupT" not in h and 'href="itms-services' in h
+b41.set_cookie("screen", "375x812x3"); assert 'class="tile reg"' in b41.get("/").data.decode()  # Display Zoom: same phone
+b41.set_cookie("screen", "375x667x2")  # an iPhone SE's screen: another phone
+r = b41.get("/"); h2 = r.data.decode()
+assert "id=setupT" in h2 and 'class="tile reg"' not in h2 and 'href="itms-services' not in h2 and "Waiting for Apple" not in h2
+assert b41.get_cookie("device") is None, "the other phone's cookie is dropped"
+assert 'document.cookie="screen="' in h  # the page sends its screen
+# B41: the always-there 'Register this as a new iPhone' button, on Apps near the install rows and in Settings: it drops the cookie
+nw = A.app.test_client(); nw.post("/login", data={"password": "hunter2-but-longer"}); nw.set_cookie("device", A.device_token("00008130-AAAA"))
+h = nw.get("/").data.decode(); assert 'class="tile reg"' in h
+assert h.count('<form method=post action=/new-iphone') == 2 and h.count(">Register this as a new iPhone</button>") == 2
+assert h.index("action=/new-iphone") > h.index("id=t-apps") and h.index("action=/new-iphone", h.index("id=t-settings")) > 0
+assert A.app.test_client().post("/new-iphone").status_code == 302  # signed out: no harm, the sign-in page
+r = nw.post("/new-iphone"); assert r.status_code == 303 and r.location == A.SETUP_LINK and nw.get_cookie("device") is None
+h = nw.get(r.location).data.decode(); assert "id=setupT" in h and "<div id=setup>" in h and 'class="tile reg"' not in h
 A.COMMIT = ""
 assert 'class="ver vc"' not in c.get("/", base_url="https://localhost").data.decode()  # no commit, no second line
 # signed with the concrete app ID, never the profile's wildcard
