@@ -1507,7 +1507,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0} fieldset:disabled{opacity:.55;
 {% elif enrolled %}<a class="get go" id=ifzc data-app="{{ ifz.name }}" data-title="{{ ifz.title }}" aria-label="Install {{ ifz.title }}" href=#ifizbox onclick="return ifzGo(this)">INSTALL</a>
 {% else %}<a class=get aria-label="Register first" href=#apps onclick="return nudge()">🔒</a>{% endif %}</div></div>{% endif %}
 <h3 class=hdr>Apps</h3>{% if apps %}{{ install_list(apps) }}{% else %}<p class="c m">No apps yet.</p>{% endif %}
-{% if enrolled %}{{ new_iphone }}{% endif %}
+{% if enrolled or waiting %}{{ new_iphone }}{% endif %}
 {% if tv_apps %}{# F42: tvOS has no itms-services: the IPA is downloaded and installed from a computer paired with the Apple TV.
    F48: a friend's and an invite guest's only; the admin's Apple TV apps are on the Apple TV tab #}
 <h3 class=hdr id=tvapps>Apple TV</h3><div class=g>{% for a in tv_apps %}
@@ -1602,7 +1602,7 @@ document.addEventListener("click",e=>{let a=e.target.closest&&e.target.closest("
 {% else %}<a class="row mrow" href=#apps onclick="return nudge()">{{ row_icon('device') }}<div>Status</div><span class=val>Not registered</span></a>{% endif %}
 {% if stats and stats[1] %}<div class="row irow">{{ row_icon('calendar') }}<div>Apps Work Until</div><span class=val>{{ stats[1].strftime('%b %-d, %Y') }}</span></div>{% endif %}</div>
 <p class=ftr>{% if enrolled %}Every app on the Apps tab can install on this iPhone.{% else %}Register this iPhone on the Apps tab, then every app there can install on it.{% endif %}</p>
-{% if enrolled %}{{ new_iphone }}{% endif %}
+{% if enrolled or waiting %}{{ new_iphone }}{% endif %}
 {# F40: a friend's way to register an Apple TV. F45: the admin has it too, as the page has their Pair Apple TV row #}
 {# F48: the admin's row opens the Apple TV tab (a shortcut); a friend's pushes the register-by-UDID page #}
 {% if is_admin %}<div class="g grp sg" id=sTV><a class="row mrow" href=#appletv onclick="go('appletv');return false">{{ row_icon('appleTV') }}<div>Apple TV</div></a></div>
@@ -1767,9 +1767,10 @@ try{if(/[?&]_=/.test(location.search)){let u=new URL(location.href);u.searchPara
 function checkNow(){return fetch("/check",{method:"POST"}).then(r=>r.json()).then(d=>{if(newBuild(d.build))return;if(d.stamp!=STAMP)return refreshIn()}).catch(()=>{})}
 addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"&&con.hidden)checkNow()});  // not mid-install: the install page would vanish
 /* B41: the screen this iPhone has, for the server to catch a device cookie restored from another iPhone's backup. Sent as a cookie;
-   when it changed (or is new), one reload lets the server check it. No reload when cookies don't stick, so no loop */
-{% if enrolled %}(()=>{let s=screen.width+"x"+screen.height+"x"+devicePixelRatio,o=(document.cookie.match(/(?:^|; )screen=([^;]*)/)||[])[1];if(o==s)return;
- document.cookie="screen="+s+";path=/;max-age=315360000;secure;samesite=lax";if(document.cookie.includes("screen="+s))location.reload()})();{% endif %}
+   when it changed (or is new), one reload lets the server check it. No reload when cookies don't stick, so no loop.
+   Sent on every page, so a stale one never throws away a new registration's ?enrolled= (which reloads with the new screen) */
+(()=>{let s=screen.width+"x"+screen.height+"x"+devicePixelRatio,o=(document.cookie.match(/(?:^|; )screen=([^;]*)/)||[])[1];if(o==s)return;
+ document.cookie="screen="+s+";path=/;max-age=315360000;secure;samesite=lax";{% if enrolled or other %}if(document.cookie.includes("screen="+s))location.reload(){% endif %}})();
 {% if enrolled %}checkNow();{% endif %}{% if waiting %}setInterval(()=>{if(document.visibilityState=="visible")refreshIn()},60000);{% endif %}
 /* first INSTALL on this phone: warn that opening the app will ask for Developer Mode; asked once per phone */
 function devMaybe(){let a=null;try{a=localStorage.devTold}catch(e){}if(a||!window.devAsk)return;try{localStorage.devTold=1}catch(e){}devAsk.hidden=false}
@@ -1804,7 +1805,7 @@ function firstRunGo(ok){let b=frNext;frNext=null;firstRun.hidden=true;if(!ok)ret
  if(b){if(b.dataset.arm)b.classList.add("go");b.click()}}  // an armed GET installs on click
 show();
 addEventListener("pageshow",()=>{document.querySelectorAll("input[name=name]").forEach(i=>i.oninput());theme();if(window.themeMarks)themeMarks()});  // themeMarks exists only once Settings > Theme was pushed
-</script>""", error=error, enrolled=enrolled, signing=signing, stamp=signed_stamp(), admin_on=admin_enabled(), waiting=waiting, open_setup=not enrolled and (waiting or request.args.get("go") == "setup"), just_enrolled=enrolled and bool(request.args.get("enrolled")) and request.cookies.get("device") != tok, apps=apps, ifz=ifz, third=third, tv_apps=tv_apps if my_tvs and not is_admin() else [], tvdl=tv_download_url,
+</script>""", error=error, enrolled=enrolled, signing=signing, stamp=signed_stamp(), admin_on=admin_enabled(), waiting=waiting, other=other,open_setup=not enrolled and (waiting or request.args.get("go") == "setup"), just_enrolled=enrolled and bool(request.args.get("enrolled")) and request.cookies.get("device") != tok, apps=apps, ifz=ifz, third=third, tv_apps=tv_apps if my_tvs and not is_admin() else [], tvdl=tv_download_url,
         tv_tab=tv_apps if is_admin() else [], tv_paired=tv_paired, n_paired=len(tv_paired),  # F48: the admin's Apple TV tab
         tv_csrf=session.get("csrf", "") if is_admin() else "", n_sources=len(read_urls(IFIZBOX_SOURCES)),
         ifz_m=signed_url(f"/m/{ifz['name']}.plist") if ifz else "",

@@ -166,6 +166,9 @@ r = b41.get("/"); h2 = r.data.decode()
 assert "id=setupT" in h2 and 'class="tile reg"' not in h2 and 'href="itms-services' not in h2 and "Waiting for Apple" not in h2
 assert b41.get_cookie("device") is None, "the other phone's cookie is dropped"
 assert 'document.cookie="screen="' in h  # the page sends its screen
+# a stale screen cookie never locks a new registration out: that page sends the screen too, and reloads once with it
+assert 'document.cookie="screen="' in h2 and 'includes("screen="+s))location.reload()' in h2
+assert 'location.reload()' not in anon.get("/").data.decode().split('document.cookie="screen="')[1][:120]  # unregistered: no reload
 # B41: the always-there 'Register this as a new iPhone' button, on Apps near the install rows and in Settings: it drops the cookie
 nw = A.app.test_client(); nw.post("/login", data={"password": "hunter2-but-longer"}); nw.set_cookie("device", A.device_token("00008130-AAAA"))
 h = nw.get("/").data.decode(); assert 'class="tile reg"' in h
