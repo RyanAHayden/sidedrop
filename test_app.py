@@ -2092,7 +2092,7 @@ assert xboss.post("/admin/apple-tvs/pair/pin", data={"csrf": xcsrf, "pin": "12a"
 xboss.post("/admin/apple-tvs/pair/pin", data={"csrf": xcsrf, "pin": "9999"})
 assert "didn't take that PIN" in p_wait("failed")["error"] and not (X.DATA / "tv-paired.json").exists()
 xboss.post("/admin/apple-tvs/pair/start", data={"csrf": xcsrf, "identifier": "PAIR-ID-1"}); p_wait("pin")
-assert xboss.post("/admin/apple-tvs/pair/pin", data={"csrf": xcsrf, "pin": " 4711 "}).get_json()["state"] in ("pairing", "paired")
+assert xboss.post("/admin/apple-tvs/pair/pin", data={"csrf": xcsrf, "pin": " 4711 "}).get_json()["state"] in ("pairing", "registering", "paired")  # T3: the fake prints PAIRED at once, so the reader can be past pairing
 assert p_wait("paired")["name"] == "r/office/tv"
 p_rec = X.DATA / "pymobiledevice3" / "remote_PAIR-ID-1.plist"  # the record is in the data folder
 assert plistlib.loads(p_rec.read_bytes()) == {"private_key": b"k", "addr": "192.168.0.20:49153", "host_identifier": "HOST-AT-PAIRING"}
