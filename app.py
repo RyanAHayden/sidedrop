@@ -252,6 +252,8 @@ def set_waiting(udid, name):
         else:
             w[udid] = {"name": name, "at": w.get(udid, {}).get("at", int(time.time()))}
         save_json(WAITING, w)
+    if name is not None:
+        waiting_watch()
 
 
 def is_waiting(udid):
@@ -278,6 +280,39 @@ def retry_waiting(only=None):
                     set_waiting(udid, None)
         except Exception as e:
             print(f"waiting iPhone {udid}: {e}", flush=True)
+
+
+# F51: while an iPhone is waiting, a thread asks Apple every WAITING_EVERY seconds, so a finished one gets its profile and
+# signing without anyone opening the site. It ends once WAITING is empty; set_waiting (and a start with WAITING not empty) begins it.
+WAITING_EVERY = 300
+waiting_bg, waiting_bg_lock = {"running": False}, threading.Lock()
+
+
+def waiting_watch():
+    with waiting_bg_lock:
+        if waiting_bg["running"]:
+            return
+        waiting_bg["running"] = True
+    threading.Thread(target=waiting_loop, daemon=True).start()
+
+
+def waiting_loop():
+    while True:
+        start = time.time()
+        while time.time() - start < WAITING_EVERY:  # short naps, so a smaller WAITING_EVERY takes effect at once
+            time.sleep(min(1.0, WAITING_EVERY))
+        try:
+            retry_waiting()
+        except Exception as e:
+            print(f"waiting iPhones: {e}", flush=True)
+        with waiting_bg_lock:
+            if not load_json(WAITING):
+                waiting_bg["running"] = False
+                return
+
+
+if load_json(WAITING):  # ponytail: once per worker; a restart keeps watching the iPhones still waiting
+    waiting_watch()
 
 
 profile_checked = [0.0]  # B31: when profile_catch_up last asked Apple (at most once an hour)

@@ -1737,6 +1737,13 @@ assert w_signs == [1] and W.load_json(W.WAITING) == {} and b"Waiting for Apple" 
 # a used invite whose UDID is missing from the profile shows Waiting, not Register
 W.save_json(W.WAITING, {"W-1": {"name": "Abram", "at": 1}}); W.PROFILE.write_bytes(plistlib.dumps({"ProvisionedDevices": []})); w_status[0] = "PROCESSING"; W.waiting_checked.clear()
 page = wg.get("/").data; assert b"Waiting for Apple" in page and b"Register iPhone" not in page
+# F51: with no page load, the background thread asks Apple again: once ENABLED, the profile is made with it, signing asked, and
+# the thread ends with WAITING empty
+W.WAITING_EVERY = 0.05; w_signs.clear(); w_status[0] = "ENABLED"; W.waiting_checked.clear(); W.waiting_watch()
+w_end = time.time() + 20
+while (W.load_json(W.WAITING) or W.waiting_bg["running"]) and time.time() < w_end: time.sleep(0.05)
+assert W.load_json(W.WAITING) == {} and "W-1" in W.profile_udids() and w_signs == [1] and not W.waiting_bg["running"]
+W.WAITING_EVERY = 300
 # B31: an iPhone ENABLED at Apple but missing from the profile, and not in WAITING: the profile is made again and signing asked,
 # at most once an hour
 b31 = tmp / "b31"; (b31 / "apps").mkdir(parents=True)
