@@ -1,7 +1,7 @@
 # F51 Waiting iPhones are re-checked in the background
 
 An iPhone in waiting.json (B29) was only re-checked with Apple on a page load (`retry_waiting`), so a phone that Apple
-enabled sat unregistered until someone opened the admin page. Now a background thread runs `retry_waiting()` every
+enabled sat unregistered until someone opened a page of the site. Now a background thread runs `retry_waiting()` every
 5 minutes while the waiting list is not empty, so a phone gets into the profile and signing is asked without a page load.
 
 ## What I did
