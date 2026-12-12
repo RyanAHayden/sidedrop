@@ -1351,6 +1351,10 @@ signed_in = lambda cl: (lambda r: r.status_code == 200 and b"action=/login" not 
 anyone, j = I.app.test_client(), join_link()
 assert anyone.get(j).location == "/?go=setup" and b"Register iPhone" in anyone.get("/").data
 assert I.app.test_client().get("/join/" + "0" * 32).status_code == 403 and I.app.test_client().get("/join/x").status_code == 403
+# B43: a browser that blocks cookies (Safari's Block All Cookies) follows the link's redirect signed out: it says why, no password form
+nc = I.app.test_client(use_cookies=False); r = nc.get(j); h = nc.get(r.location).data.decode()
+assert r.location == "/?go=setup" and "Block All Cookies" in h and "type=password" not in h, h[-600:]
+assert "type=password" in I.app.test_client().get("/").data.decode()  # plain / signed out still has the password form
 # Make New Link: the old link stops, sessions made with it stay; the new one works
 assert inv(do="rotate").location == "/admin/invites?done=newlink"
 # B27: the page's fetch (X-Copy) gets the new link as JSON to copy in the tap; the page carries the handler

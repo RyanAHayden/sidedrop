@@ -1313,6 +1313,11 @@ def home():
     if not logged_in():
         if r := invite_back():  # F31: someone who came in by an invite link never lands on a password form
             return r
+    if not logged_in() and request.args.get("go") == "setup":
+        # B43: only a link that just signed this browser in sends it to SETUP_LINK (the page then drops ?go=setup from the address bar),
+        # so arriving here signed out means the browser threw the session cookie away: a password form would be no use either
+        return page(INVITE_NO, title="Invite", msg="This browser didn't keep the sign-in. Turn off Block All Cookies (Settings > Apps > "
+                    "Safari, or Settings > Safari), then open the link again."), 403
     if not logged_in():  # B7: invite_back may have signed in the guest whose iPhone ?enrolled= names; the page renders as theirs
         return page("""<form class=c method=post action=/login>
 <label>Password<input type=password name=password autofocus required></label>
