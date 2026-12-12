@@ -2,7 +2,6 @@
 
 ### Next
 
-- [ ] **B43** Invite and join links on a phone that blocks cookies land on the password form: the link sets the session, then 302s to /?go=setup, and Safari with Block All Cookies comes back signed out (seen 2026-12-11 on iOS 26.5.2, both links). Mark the redirect (/?go=setup&via=link) and when that lands signed out, show 'This browser blocked the sign-in cookie: turn off Settings > Apps > Safari > Block All Cookies, then open the link again' instead of the password form. Check: test_app.py, a client with no cookie jar following the link gets that message and no type=password. | files: app.py, test_app.py
 ### Follow-ups
 
 - [~] **F32** (follow-up, low) Register step screenshots: capture Settings' Profile Downloaded row (under the name) and the Install Profile sheet with Install top-right, on a current-iOS iPhone, as static/reg1.jpg/reg2.jpg, and show them under the register steps and Help's Register iPhone Didn't Work like sdp1-3 (R1 changed the wording only) | files: app.py, static/**, test_app.py BLOCKED: shelved: BLOCKED: send two screenshots from your iOS 26/27 iPhone — Settings with the Profile Downloaded row under your name, and the Install Profile sheet (Install top-right) — and drop them in static/ as reg1.png/reg2.png; then crop, circle and wire them in like sdp1-3 (journal/2026-11-20-f32-register-shots)
