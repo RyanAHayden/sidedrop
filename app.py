@@ -1386,6 +1386,7 @@ If they sent you an invite link, open it again: it signs you in with no password
 .get{position:relative;isolation:isolate;overflow:hidden;transition:width .25s ease,min-width .25s ease,color .25s,text-shadow .25s,border-color .25s}
 .get:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--greenbtn);box-shadow:inset 0 1px 0 rgba(255,255,255,.4);opacity:0;transition:opacity .25s}
 .get.go{min-width:76px;color:#fff;text-shadow:0 -1px 0 rgba(0,0,0,.35);border-color:#2f7a17} .get.go:before{opacity:1}
+.get.fshr{margin-left:6px}
 .get.blue{color:#fff;text-shadow:0 -1px 0 rgba(0,0,0,.35);border-color:#2b4f8a;background:var(--bluebtn);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
 .get[aria-expanded=true]{color:#7d8794;background:linear-gradient(#c9ced5,#dfe3e8);box-shadow:inset 0 1px 3px rgba(0,0,0,.3)}
 .get.sgn{cursor:default;color:#8e959e;font-weight:400}  /* B17: re-signing for a new iPhone: no INSTALL of the old build */
@@ -1610,8 +1611,16 @@ document.addEventListener("click",e=>{let a=e.target.closest&&e.target.closest("
  let v=+((navigator.userAgent.match(/OS (\d+)_/)||[])[1]||0);if(v>=17)location.href="x-safari-"+a.href;else window.open(a.href,"_blank")})</script>
 {% if files %}<section class=page id=t-files data-title=Files>
 <h3 class=hdr>Files</h3><div class=g>{% for f in files %}<div class=row><div>{{ f.name }}<small>{{ f.stat().st_size|filesizeformat }}</small></div>
-<a class="get blue xdl" href="{{ fdl(f) }}" target=_blank aria-label="Download {{ f.name }}">DOWNLOAD</a></div>{% endfor %}</div>
-<p class=ftr>The links work without signing in for 7 days, so wget and curl can use them.</p>
+<a class="get blue xdl" href="{{ fdl(f) }}" target=_blank aria-label="Download {{ f.name }}">DOWNLOAD</a>
+<button type=button class="get fshr" data-link="{{ fdl(f) }}" data-name="{{ f.name }}" onclick="fileShare(this)" aria-label="Share {{ f.name }}">SHARE</button></div>{% endfor %}</div>
+<p class=ftr>The links work without signing in for 7 days, so wget and curl can use them. SHARE sends one.</p>
+<script>/* F54: SHARE hands out the file's signed link (no sign-in, LINK_TTL): the share sheet where there is one, else the clipboard
+   (clipboard.writeText, else a selected textarea + execCommand for old iOS); the button says COPIED or, failing, shows the link to copy by hand */
+window.fileShare=function(b){let u=b.dataset.link,say=s=>{b.textContent=s;clearTimeout(b.tm);b.tm=setTimeout(()=>b.textContent="SHARE",2000)};
+ if(navigator.share)return navigator.share({title:b.dataset.name,url:u}).catch(()=>{});
+ let old=()=>{let a=document.createElement("textarea"),c=false;a.value=u;a.style.cssText="position:fixed;top:0;left:0;opacity:0;font-size:16px";
+  document.body.append(a);a.focus();a.select();a.setSelectionRange(0,u.length);try{c=document.execCommand("copy")}catch(e){}a.remove();c?say("COPIED"):prompt("Copy this link:",u)};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(()=>say("COPIED"),old);else old()}</script>
 </section>{% endif %}
 
 <section class=page id=t-ifizbox data-title=iFizBox>

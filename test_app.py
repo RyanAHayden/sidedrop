@@ -902,7 +902,12 @@ dl = re.search(r'href="(https://x\.test/f/notes%20v2\.txt\?[^"]+)"', html).group
 assert A.app.test_client().get(path_qs(dl)).data == b"hello friends"  # no login needed, like the app files
 # B38: each Files row has a DOWNLOAD button like the Apps ones, opening in Safari (xdl, a new page, no download attribute, which made the
 # Home Screen app read the whole file); the file comes as octet-stream + attachment so Safari prompts, not previews, and Range still works
-assert re.search(r'<div class=row><div>notes v2\.txt<small>[^<]*</small></div>\n<a class="get blue xdl" href="https://x\.test/f/notes%20v2\.txt\?[^"]+" target=_blank aria-label="Download notes v2\.txt">DOWNLOAD</a></div>', t_files)
+assert re.search(r'<div class=row><div>notes v2\.txt<small>[^<]*</small></div>\n<a class="get blue xdl" href="https://x\.test/f/notes%20v2\.txt\?[^"]+" target=_blank aria-label="Download notes v2\.txt">DOWNLOAD</a>\n<button type=button class="get fshr" data-link="https://x\.test/f/notes%20v2\.txt\?[^"]+" data-name="notes v2\.txt" onclick="fileShare\(this\)" aria-label="Share notes v2\.txt">SHARE</button></div>', t_files)
+# F54: SHARE carries the same signed link: it downloads with no session, a tampered signature is refused
+shr = re.search(r'data-link="(https://x\.test/f/notes%20v2\.txt\?[^"]+)"', t_files).group(1).replace("&amp;", "&")
+assert A.app.test_client().get(path_qs(shr)).data == b"hello friends"
+assert A.app.test_client().get(path_qs(re.sub(r"s=\w+", "s=" + "0" * 32, shr))).status_code == 403
+assert "window.fileShare=" in t_files and "navigator.share({" in t_files and "clipboard.writeText(u)" in t_files
 assert "<a class=row" not in t_files and " download" not in t_files
 r = A.app.test_client().get(path_qs(dl)); assert r.headers["Content-Type"] == "application/octet-stream" and r.headers["Content-Disposition"].startswith("attachment")
 r = A.app.test_client().get(path_qs(dl), headers={"Range": "bytes=6-12"}); assert r.status_code == 206 and r.data == b"friends"
