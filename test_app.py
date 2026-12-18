@@ -259,8 +259,9 @@ assert gets.count("https://src/source.json") == n + 1
 A.SYNC_TOKEN = "tok"
 assert anon.post("/sync").status_code == 403
 assert anon.post("/sync", headers={"Authorization": "Bearer nope"}).status_code == 403
-assert anon.post("/sync", headers={"Authorization": "Bearer tok"}).status_code == 202
-# ...and its background run syncs then re-signs (run in line here, so a missing function fails the test)
+# ...the right one gets 202, and its background run syncs then re-signs (run in line here, so a missing function fails the
+# test). T4: never as a real thread: one left running re-signed Demo.ipa under load inside a later subprocess.run stub (the
+# explicit App ID check's seen_in) and broke it
 real_sync, real_rl, sync_steps = A.sync_if_stale, A.resign_logged, []
 A.sync_if_stale, A.resign_logged = lambda age: sync_steps.append(("sync", age)), lambda: sync_steps.append("resign")
 threading.Thread.start = lambda self: self.run()
