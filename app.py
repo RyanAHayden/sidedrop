@@ -1839,7 +1839,7 @@ function arm(b){if(b.classList.contains("go")){tapped();setTimeout(()=>disarm(),
 addEventListener("click",e=>{if(!e.target.closest("[data-arm]"))disarm()});
 function steps(b){let open=b.getAttribute("aria-expanded")!="true";b.setAttribute("aria-expanded",open);b.closest(".row").nextElementSibling.classList.toggle("open",open)}
 function sdpDone(save){let d=document.getElementById("sdp");if(!d)return;d.classList.add("ok");d.open=false;regf.disabled=false;
- if(save){try{localStorage.sdp=1}catch(e){}regf.querySelector("input").focus()}}
+ if(save){try{localStorage.sdp=1}catch(e){}regf.querySelector("input").focus({preventScroll:true});goTo(reg)}}  // B45: step 2 under the nav, not where focus() scrolled
 try{if(localStorage.sdp)sdpDone()}catch(e){}
 function setupOpen(on){let s=document.getElementById("setup");if(!s)return;s.hidden=!on;setupT.setAttribute("aria-expanded",on)}  // the Apps header's 'Set up this iPhone' tile unfolds the steps
 if(new URLSearchParams(location.search).get("go")=="setup")history.replaceState(history.state,"","/"+location.hash);  // F30: a setup link opened them (the server drew them unfolded); the address bar and a Home Screen icon added now get plain /

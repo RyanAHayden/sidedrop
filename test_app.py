@@ -1557,6 +1557,9 @@ for link in (join_link(), f"/invite/{ftok}", "/?password=friends-pass-17"):
     assert not setup_open(fresh.get("/").data.decode()) and "<div id=setup hidden>" in fresh.get("/").data.decode(), link
     assert 'history.replaceState(history.state,"","/"+location.hash)' in r.data.decode()  # the page drops ?go=setup from the address bar
 assert I.app.test_client().get("/?password=admin-pass-16").location == "/"
+# B45: tapping 'I turned it off' folds step 1 and scrolls #scr to step 2 (Register this iPhone) with goTo, not leaving the person near the bottom
+sdp_js = re.search(r"function sdpDone\(save\)\{.*?\n.*?\}\}", r.data.decode()).group(0)
+assert "goTo(reg)" in sdp_js and "preventScroll:true" in sdp_js, sdp_js
 reg1 = I.app.test_client(); reg1.set_cookie("device", I.device_token("GUEST-1")); reg1.get("/?password=friends-pass-17")
 h = reg1.get("/?go=setup").data.decode(); assert "id=setup" not in h and "Registered" in h  # already registered: nothing to set up
 # B1: a cert.p12 with an RC2-40 certificate bag (Keychain exports) opens in Python but not in the image's zsign: it's saved again as

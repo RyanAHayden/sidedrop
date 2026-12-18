@@ -2,7 +2,6 @@
 
 ### Next
 
-- [ ] **B45** Setup step 1: tapping 'I turned it off' (Stolen Device Protection) folds step 1 away but leaves the person scrolled near the bottom of the page instead of at step 2 (Register iPhone). After sdpDone(true) in app.py, scroll step 2 (#reg) into view with the existing goTo() helper (not scrollIntoView, see the #scr comment) before/instead of relying on focus(). Check: on a phone, tap 'I turned it off' and step 2's heading sits at the top under the nav; add a test in test_app.py that the page's sdpDone calls goTo on #reg. | files: app.py, test_app.py
 ### Follow-ups
 
 - [~] **F32** (follow-up, low) Register step screenshots: capture Settings' Profile Downloaded row (under the name) and the Install Profile sheet with Install top-right, on a current-iOS iPhone, as static/reg1.jpg/reg2.jpg, and show them under the register steps and Help's Register iPhone Didn't Work like sdp1-3 (R1 changed the wording only) | files: app.py, static/**, test_app.py BLOCKED: shelved: BLOCKED: send two screenshots from your iOS 26/27 iPhone — Settings with the Profile Downloaded row under your name, and the Install Profile sheet (Install top-right) — and drop them in static/ as reg1.png/reg2.png; then crop, circle and wire them in like sdp1-3 (journal/2026-11-20-f32-register-shots)
