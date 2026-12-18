@@ -20,8 +20,13 @@ is left running in the background past that point. No timeouts changed.
 
 ## Checks
 
-- Reproduced on the old test: a copy of HEAD (scratchpad) with a 0.3 s sleep put into the stray thread's sync. Result below.
-- Full gate on the fixed branch: result below.
+- Tried first: a copy of the old test with a 0.3 s sleep in the stray thread's sync. It still passed, because the delay missed
+  the window.
+- Reproduced it for sure: the stray thread's sync waited until `A.subprocess.run` was the `look` stub, then went on. The old
+  test then failed with `AssertionError` on the `pb_ids` assert. In that copy it is line 327, which is 325 plus the 2 lines added
+  for the reproduction, so it is the same failure as in B45's merge gate.
+- Full gate on the fixed branch (`uv run ... python test_app.py`): `ok`, exit 0. After the fix the race cannot happen: that
+  point starts no thread at all.
 
 ## Not verified
 
