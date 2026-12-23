@@ -2,7 +2,6 @@
 
 ### Next
 
-- [ ] **F56a** Invite Friends (admin_invites, invite_rows in app.py): 1) expired…: the rest of F56 | files: app.py, test_app.py
 - [~] **F55** Apps tab: an app that needs files (a.files, the GET steps in install_list in app.py) gets, in place of each DOWNLOAD button (a.xdl to adl(f)), a link that opens that file in iFizBox, so the friend gets it there without Safari's download prompt. Keep the files themselves and the server route that serves them (iFizBox fetches from it). Find what iFizBox URL opens or imports a file from a URL (ifizbox:// is already used for import of sources, see ifizbox_link near app.py:618; look in iFizBox's docs or source); if none exists, block and say so. Check: test_app.py asserts the step's link is the iFizBox URL carrying the file's signed URL, and no xdl DOWNLOAD remains in the steps; one screenshot of the steps in the journal. | files: app.py, test_app.py BLOCKED: DECIDE: iFizBox has no link to save a file from a URL. Add one so SideDrop's Apps tab can use it? [Yes, file it for iFizBox / No, keep DOWNLOAD] (asked 2026-12-23 13:21)
 ### Follow-ups
 
