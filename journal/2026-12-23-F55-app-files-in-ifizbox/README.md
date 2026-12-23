@@ -1,4 +1,4 @@
-# F55 App files open in iFizBox (blocked)
+# F55 App files open in iFizBox (not possible; DOWNLOAD kept)
 
 Goal: swap each DOWNLOAD button in an app's GET steps (`install_list`, `a.xdl` → `adl(f)`) for an iFizBox link that
 fetches the file from its signed URL.
@@ -17,6 +17,12 @@ I looked in iFizBox's source (`~/repos/iFizBox`, at 9210d481f) for a link that t
 
 So iFizBox has no link this task could use. As the brief says, the task blocks and says so. Nothing changed in
 app.py or test_app.py.
+
+## Decision (2026-12-23)
+
+Asked whether to file a "save a file from a URL" link for iFizBox, the person answered: **No, keep DOWNLOAD**:
+the download buttons work as they do now. So the task closes with no change to app.py or test_app.py, and
+nothing is filed for iFizBox.
 
 ## Not verified
 
