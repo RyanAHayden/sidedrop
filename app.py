@@ -3776,8 +3776,9 @@ def admin_passwords():
 INVITES, invites_lock = DATA / "invites.json", threading.Lock()  # {token: {name, made, exp; once used: udid, device, used, sid}}
 INVITE_TTL = 7 * 86400  # an unused one-iPhone invite expires after this
 INVITE_USED = "This invite already registered an iPhone. Ask for a new one."
+INVITE_EXPIRED = "This invite has expired. Ask for a new one."
 ROW_ICONS["share"] = ("#3f80e0", [("s", "M8.2 9.6H5.8v11h12.4v-11h-2.4", 2.4), ("s", "M12 15V5", 2.6), ("f", "M12 1.8l4.6 4.8H7.4z")])  # rowicons.js share
-DONE.update(newlink="Made a new link. The old one no longer works.", revoked="Revoked.", newlinkc="Made a new link and copied it. The old one no longer works.")
+DONE.update(newlink="Made a new link. The old one no longer works.", revoked="Revoked.", renamed="Renamed.", newlinkc="Made a new link and copied it. The old one no longer works.")
 
 
 class InviteRefused(Exception):
@@ -3798,6 +3799,8 @@ def invite_gone_msg(tok):
     gone = load_json(INVITES_REVOKED).get(invite_hash(tok)) if tok else None
     if gone is None:
         return "SideDrop doesn't know this invite link. Check that the whole link was copied, or ask for a new one."
+    if gone.get("expired"):  # F56: dropped from the list by invites_prune(), unused, after its 7 days
+        return INVITE_EXPIRED
     name = re.sub(r"[^\w .'-]", "", gone.get("name") or "")[:30]
     return (f"The person who sent this link{' for ' + name if name else ''} turned it off, so it can't sign in or register an iPhone. "
             "If they sent you a newer link, open that one instead; otherwise ask them for a new one.")
@@ -3808,6 +3811,28 @@ def invite_revoked(tok, inv):
     gone = load_json(INVITES_REVOKED)
     gone[invite_hash(tok)] = {"name": inv.get("name", ""), "revoked": int(time.time())}
     save_json(INVITES_REVOKED, gone)
+
+
+def invites_prune():
+    """F56: an unused one-iPhone invite past its 7 days leaves the invites file (Invite Friends no longer lists it), with a note under
+    its hash as for a revoked one, so its link still says it expired. Used invites stay, whatever their exp."""
+    now = time.time()
+    with invites_lock:
+        invs = load_invites()
+        old = {t: i for t, i in invs.items() if not i.get("udid") and now >= i.get("exp", 0)}
+        if not old:
+            return
+        gone = load_json(INVITES_REVOKED)
+        for t, i in old.items():
+            gone[invite_hash(t)] = {"name": i.get("name", ""), "expired": int(now)}
+            del invs[t]
+        save_json(INVITES_REVOKED, gone)
+        save_json(INVITES, invs)
+
+
+def invite_clean_name(s):
+    """The name a one-iPhone invite shows (New One-iPhone Link, RENAME): letters, digits, spaces and .'- only, at most 30."""
+    return re.sub(r"[^\w .'-]", "", s or "").strip()[:30]
 
 
 def load_invites():
@@ -3844,7 +3869,7 @@ def invite_check(tok, udid):
         if inv["udid"] != udid:
             raise InviteRefused(INVITE_USED)
     elif time.time() >= inv.get("exp", 0):
-        raise InviteRefused("This invite has expired. Ask for a new one.")
+        raise InviteRefused(INVITE_EXPIRED)
 
 
 def invite_use(tok, sid, udid, device):
@@ -3992,9 +4017,12 @@ def invite_back():
 
 LINK_BTNS ="""<div class=lbtn><button type=button class="{{ cls }}" onclick="lnkCopy(this)">{{ copy }}</button><button type=button class="{{ cls }} grey shr" onclick="lnkShare(this)">{{ share }}</button></div>"""
 # B12: Invite Friends' one-iPhone rows, on the page and alone from /admin/invites.json (the page's refresh)
-INVITE_ROWS = """{% if invites %}<div class=g>{% for i in invites %}<div class="row irow"{% if i.state == 'unused' %} data-link="{{ i.url }}"{% endif %}>
+INVITE_ROWS = """{% if invites %}<div class=g>{% for i in invites %}<div class="row irow{{ ' used' if i.state == 'used' }}"{% if i.state == 'unused' %} data-link="{{ i.url }}"{% endif %}>
 <div><b>{{ i.name or 'No name' }}</b><small>Made {{ fmt_day(i.made) }} · {{ i.status }}</small></div>
 {% if i.state == 'unused' %}""" + LINK_BTNS.replace("{{ cls }}", "act").replace("{{ copy }}", "COPY").replace("{{ share }}", "SHARE") + """{% endif %}
+{% if i.state == 'used' %}{# F56: the name shown for a used link, asked with the current one filled in; Cancel posts nothing #}
+<form method=post action=/admin/invites data-name="{{ i.name }}" onsubmit="let n=prompt('Name for this iPhone\\'s link',this.dataset.name);if(n===null)return false;this.elements.name.value=n">
+<input type=hidden name=csrf value="{{ csrf }}"><input type=hidden name=do value=rename><input type=hidden name=tok value="{{ i.tok }}"><input type=hidden name=name value="{{ i.name }}"><button class=act>RENAME</button></form>{% endif %}
 <form method=post action=/admin/invites data-name="{{ i.name or 'this link' }}" onsubmit="if(!confirm('Revoke the link for '+this.dataset.name+'?'))return false">
 <input type=hidden name=csrf value="{{ csrf }}"><input type=hidden name=do value=revoke><input type=hidden name=tok value="{{ i.tok }}"><button class="act red">REVOKE</button></form></div>{% endfor %}</div>
 <p class=ftr>Revoking a used link signs its guest out and leaves the iPhone registered: turn it off on iPhones.</p>{% endif %}"""
@@ -4006,7 +4034,9 @@ steps aside, so the row lays them out with the form, and COPY and REVOKE share t
 a 320px screen and the name and date keep the row's width. The basis is 40px, not 0: a button's 22px of padding and border floors
 its basis, the form has none, so at 0 REVOKE came out 22px narrower */
 .irow[data-link]{flex-wrap:wrap;row-gap:8px} .irow[data-link]>div:first-child{flex-basis:100%} .irow[data-link] .lbtn{display:contents}
-.irow[data-link] .lbtn button,.irow[data-link] form{flex:1 1 40px;min-width:0;margin:0} .irow[data-link] form button{width:100%;min-width:0}</style>
+.irow[data-link] .lbtn button,.irow[data-link] form{flex:1 1 40px;min-width:0;margin:0} .irow[data-link] form button{width:100%;min-width:0}
+/* F56: a used row's RENAME and REVOKE go under its name the same way, in halves */
+.irow.used{flex-wrap:wrap;row-gap:8px} .irow.used>div:first-child{flex-basis:100%} .irow.used form{flex:1 1 40px;min-width:0;margin:0} .irow.used form button{width:100%;min-width:0}</style>
 <h3 class=hdr>Anyone with the Link</h3>
 <div class="c mg" data-link="{{ join }}"><input class=lnk readonly value="{{ join }}" aria-label=Link onfocus="this.select()">
 """ + LINK_BTNS.replace("{{ cls }}", "").replace("{{ copy }}", "Copy Link").replace("{{ share }}", "Share") + """
@@ -4088,7 +4118,8 @@ def admin_invites():
             return redirect("/admin/invites?done=newlink")
         if do == "new":
             tok, now = secrets.token_urlsafe(16), int(time.time())
-            name = re.sub(r"[^\w .'-]", "", request.form.get("name", "")).strip()[:30]
+            name = invite_clean_name(request.form.get("name", ""))
+            invites_prune()
             with invites_lock:
                 save_json(INVITES, {**load_invites(), tok: {"name": name, "made": now, "exp": now + INVITE_TTL}})
             if request.headers.get("X-Copy"):
@@ -4101,7 +4132,17 @@ def admin_invites():
                     save_json(INVITES, invs)
                     invite_revoked(request.form["tok"], old)
             return redirect("/admin/invites?done=revoked")
+        if do == "rename":  # F56: a used link's name (what its row and the guest's Apple TV default show)
+            with invites_lock:
+                invs = load_invites()
+                i = invs.get(request.form.get("tok", ""))
+                if not (i and i.get("udid")):
+                    abort(400)
+                i["name"] = invite_clean_name(request.form.get("name", ""))
+                save_json(INVITES, invs)
+            return redirect("/admin/invites?done=renamed")
         abort(400)
+    invites_prune()
     rows = invite_rows()
     new = next((i for i in rows if i["tok"] == request.args.get("new") and i["state"] == "unused"), None)
     return admin_page(ADMIN_CSS + INVITES_PAGE, "Invite Friends", join=f"{PUBLIC_URL}/join/{join_token()}", invites=rows, new=new, copied=bool(request.args.get("copied")),
@@ -4118,6 +4159,7 @@ def admin_invites_json():
     """B12: Invite Friends' refresh: its one-iPhone rows drawn now, so 'Used by <iPhone>' shows without opening the page again."""
     if not is_admin():
         abort(403)
+    invites_prune()  # F56: a link that runs out while the page is open leaves its rows too
     rows = invite_rows()
     return {"sig": invite_rows_sig(rows), "states": {i["tok"]: i["state"] for i in rows},
             "html": render_template_string(INVITE_ROWS, invites=rows, csrf=session["csrf"], fmt_day=fmt_day)}

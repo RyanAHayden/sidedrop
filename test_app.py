@@ -1431,6 +1431,19 @@ except I.InviteRefused as e:
     assert str(e) == I.INVITE_USED == "This invite already registered an iPhone. Ask for a new one."
 assert ipost("GUEST-1").status_code == 301 and I.profile_udids() == {"GUEST-1"}
 assert "Used by Sam x iPhone14,2 on" in boss.get("/admin/invites").data.decode()
+# F56: a used row has RENAME (do=rename), same name rules as do=new; refused for a bad CSRF token, an unknown or an unused invite
+ip = boss.get("/admin/invites").data.decode()
+assert ip.count("value=rename>") == 1 and f'value=rename><input type=hidden name=tok value="{tok}"><input type=hidden name=name value="Sam x"><button class=act>RENAME</button>' in ip
+assert boss.post("/admin/invites", data=dict(do="rename", tok=tok, name="Nope", csrf="wrong")).status_code == 403
+assert guest.post("/admin/invites", data=dict(do="rename", tok=tok, name="Nope", csrf=csrf)).status_code == 403
+utok2 = re.search(r"new=([\w-]+)$", inv(do="new", name="Un").location).group(1)
+assert inv(do="rename", tok=utok2, name="Nope").status_code == 400 and inv(do="rename", tok="nope", name="Nope").status_code == 400
+inv(do="revoke", tok=utok2)
+assert I.load_invites()[tok]["name"] == "Sam x"
+assert inv(do="rename", tok=tok, name="  Sammy <b>Lee</b>! " + "z" * 40).location == "/admin/invites?done=renamed"
+assert I.load_invites()[tok]["name"] == ("Sammy bLeeb " + "z" * 40)[:30] and "Renamed." in boss.get("/admin/invites?done=renamed").data.decode()
+assert boss.get("/admin/invites.json").get_json()["sig"] != rj1["sig"] and "Sammy bLeeb" in boss.get("/admin/invites.json").get_json()["html"]
+assert inv(do="rename", tok=tok, name="Sam x").status_code == 302 and I.load_invites()[tok]["name"] == "Sam x"
 # after use: the session that registered stays in (the Home Screen app copies its cookies), other sessions are out, the link
 # opens again only with that iPhone's device cookie
 assert signed_in(guest) and not signed_in(early)
@@ -1489,7 +1502,16 @@ eurl = plistlib.loads(enroll(eg))["PayloadContent"]["URL"]
 invs = I.load_invites(); invs[etok]["exp"] = time.time() - 1; I.save_json(I.INVITES, invs)
 assert not signed_in(eg) and b"expired" in I.app.test_client().get(f"/invite/{etok}").data and I.app.test_client().get(f"/invite/{etok}").status_code == 403
 assert I.app.test_client().post(path_qs(eurl), data=plistlib.dumps({"UDID": "GUEST-E"})).location == f"https://x.test/invite/{etok}" and "GUEST-E" not in iudids
-assert "Expired" in boss.get("/admin/invites").data.decode()
+# F56: the page drops an expired, unused link from the list (and from invites.json); its link still says it expired, not revoked
+assert etok not in boss.get("/admin/invites").data.decode() and etok not in I.load_invites()
+assert "Expired" not in boss.get("/admin/invites").data.decode() and etok not in boss.get("/admin/invites.json").get_json()["states"]
+er = I.app.test_client().get(f"/invite/{etok}"); assert er.status_code == 403 and I.INVITE_EXPIRED in er.data.decode() and "turned it off" not in er.data.decode()
+assert I.load_json(I.INVITES_REVOKED)[I.invite_hash(etok)]["expired"] and etok not in (idir / "invites-revoked.json").read_text()
+xtok = re.search(r"new=([\w-]+)$", inv(do="new").location).group(1)  # making a new link drops expired ones too
+invs = I.load_invites(); invs[xtok]["exp"] = time.time() - 1; I.save_json(I.INVITES, invs)
+ytok = re.search(r"new=([\w-]+)$", inv(do="new", name="Yo").location).group(1)
+assert xtok not in I.load_invites() and ytok in I.load_invites() and I.INVITE_EXPIRED.encode() in I.app.test_client().get(f"/invite/{xtok}").data
+inv(do="revoke", tok=ytok)
 # revoked: refused and its guest signed out; revoking the used one leaves its iPhone registered
 rtok = re.search(r"new=([\w-]+)$", inv(do="new", name="Kim").location).group(1)
 rg = I.app.test_client(); assert rg.get(f"/invite/{rtok}").location == "/?go=setup"
