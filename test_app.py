@@ -1360,6 +1360,7 @@ assert I.app.test_client().get("/join/" + "0" * 32).status_code == 403 and I.app
 # B43: a browser that blocks cookies (Safari's Block All Cookies) follows the link's redirect signed out: it says why, no password form
 nc = I.app.test_client(use_cookies=False); r = nc.get(j); h = nc.get(r.location).data.decode()
 assert r.location == "/?go=setup" and "Block All Cookies" in h and "type=password" not in h, h[-600:]
+assert "Settings &gt; Apps &gt; Safari &gt; Advanced" in h or "Settings > Apps > Safari > Advanced" in h, h[-600:]  # B46: iOS 27 keeps it under Advanced
 assert "type=password" in I.app.test_client().get("/").data.decode()  # plain / signed out still has the password form
 # Make New Link: the old link stops, sessions made with it stay; the new one works
 assert inv(do="rotate").location == "/admin/invites?done=newlink"

@@ -1317,7 +1317,7 @@ def home():
         # B43: only a link that just signed this browser in sends it to SETUP_LINK (the page then drops ?go=setup from the address bar),
         # so arriving here signed out means the browser threw the session cookie away: a password form would be no use either
         return page(INVITE_NO, title="Invite", msg="This browser didn't keep the sign-in. Turn off Block All Cookies (Settings > Apps > "
-                    "Safari, or Settings > Safari), then open the link again."), 403
+                    "Safari > Advanced, or Settings > Safari on older iOS), then open the link again."), 403
     if not logged_in():  # B7: invite_back may have signed in the guest whose iPhone ?enrolled= names; the page renders as theirs
         return page("""<form class=c method=post action=/login>
 <label>Password<input type=password name=password autofocus required></label>
